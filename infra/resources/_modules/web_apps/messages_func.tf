@@ -5,9 +5,10 @@ locals {
   }
 }
 
+# v8 requires AzureRM v5; the production stack still uses v4.
 module "messages_func" {
   source  = "pagopa-dx/azure-function-app/azurerm"
-  version = "~> 5.0"
+  version = "~> 7.1"
 
   environment = merge(var.environment, {
     app_name        = "messages"
