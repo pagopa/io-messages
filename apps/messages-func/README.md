@@ -6,7 +6,8 @@ not consume or publish messages, and it has no separate health endpoint.
 
 The HTTP adapter calls the Info use case, which depends on an `AppInfoReader`
 port. The outbound adapter reads the deployed `package.json`. The composition
-root (`src/func.ts`) wires the adapters and registers the function.
+root (`src/func.ts`) wires the adapters and calls `mountInfoHandler`. The inbound
+adapter registers the route.
 
 ## Run locally
 

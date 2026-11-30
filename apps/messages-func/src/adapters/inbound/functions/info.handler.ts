@@ -1,4 +1,4 @@
-import type { HttpHandler } from "@azure/functions";
+import { type HttpHandler, app } from "@azure/functions";
 
 import type { GetInfoUseCase } from "../../../application/use-cases/info.use-case.js";
 
@@ -16,3 +16,12 @@ export const makeInfoHandler =
 
     return { jsonBody: result.value, status: 200 };
   };
+
+export const mountInfoHandler = (getInfo: GetInfoUseCase): void => {
+  app.http("Info", {
+    authLevel: "anonymous",
+    handler: makeInfoHandler(getInfo),
+    methods: ["GET"],
+    route: "info",
+  });
+};
