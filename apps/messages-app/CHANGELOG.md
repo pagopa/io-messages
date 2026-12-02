@@ -1,5 +1,11 @@
 # messages-app
 
+## 1.3.0
+
+### Minor Changes
+
+- abe2fb7: Add the service-facing GetMessage API with advanced read and payment status enrichment.
+
 ## 1.2.3
 
 ### Patch Changes
