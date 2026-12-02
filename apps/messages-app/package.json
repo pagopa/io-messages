@@ -34,6 +34,7 @@
     "@pagopa/hexagonal-fastify": "catalog:",
     "fastify": "^5.8.5",
     "io-messages-common": "workspace:^",
+    "kafkajs": "catalog:",
     "neverthrow": "^8.2.0",
     "ulid": "catalog:",
     "zod": "catalog:"

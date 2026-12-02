@@ -530,6 +530,9 @@ importers:
       io-messages-common:
         specifier: workspace:^
         version: link:../../packages/io-messages-common
+      kafkajs:
+        specifier: 'catalog:'
+        version: 2.2.4
       neverthrow:
         specifier: ^8.2.0
         version: 8.2.0

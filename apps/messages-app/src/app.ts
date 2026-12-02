@@ -9,6 +9,7 @@ import { SeverityNumber, logs } from "@opentelemetry/api-logs";
 import { emitCustomEvent } from "@pagopa/azure-tracing/logger";
 import { makeApplicationInsightsLogger } from "@pagopa/hexagonal-core/adapters/logger";
 import fastify from "fastify";
+import { Kafka } from "kafkajs";
 
 import { AppConfig } from "./adapters/inbound/config/config.js";
 import { mountCreateMessageHandler } from "./adapters/inbound/fastify/create-message.handler.js";
@@ -21,6 +22,7 @@ import { mountGetMessagesByUserHandler } from "./adapters/inbound/fastify/get-us
 import { mountHealthcheckHandler } from "./adapters/inbound/fastify/healthcheck.handler.js";
 import { mountInfoHandler } from "./adapters/inbound/fastify/info.handler.js";
 import { mountUpsertMessageStatusHandler } from "./adapters/inbound/fastify/upsert-message-status.handler.js";
+import { runMessageCreatedConsumer } from "./adapters/inbound/kafka/message-created.consumer.js";
 import { CryptoAdapter } from "./adapters/outbound/crypto/crypto.adapter.js";
 import { CosmosClientHealthcheckAdapter } from "./adapters/outbound/healthcheckers/cosmos.adapter.js";
 import { LoggerHealthcheckAdapter } from "./adapters/outbound/healthcheckers/logger.adapter.js";
@@ -28,6 +30,7 @@ import { StorageBlobHealthcheckAdapter } from "./adapters/outbound/healthchecker
 import { LollipopHttpClientAdapter } from "./adapters/outbound/lollipop/lollipop.adapter.js";
 import { MessageContentBlobAdapter } from "./adapters/outbound/message/message-content.adapter.js";
 import { MessageCreatedEventQueueAdapter } from "./adapters/outbound/message/message-created-event.adapter.js";
+import { MessageCreatedEventKafkaAdapter } from "./adapters/outbound/message/message-created-kafka.adapter.js";
 import { MessageMetadataCosmosAdapter } from "./adapters/outbound/message/message-metadata.adapter.js";
 import { MessageStatusCosmosAdapter } from "./adapters/outbound/message/message-status.adapter.js";
 import { BlobProcessingMessagePayloadStore } from "./adapters/outbound/message/processing-message.adapter.js";
@@ -81,7 +84,52 @@ const makeTelemetryClient = (
     }),
 });
 
-const makeAppDependencies = (config: AppConfig) => {
+const makeMessageCreatedEventPublisher = (
+  config: AppConfig,
+  server: FastifyInstance,
+  queueClient: QueueClient,
+) => {
+  const queuePublisher = new MessageCreatedEventQueueAdapter(queueClient);
+  if (
+    config.NODE_ENV !== "development" ||
+    config.LOCAL_KAFKA_BROKER === undefined
+  ) {
+    return queuePublisher;
+  }
+
+  const topic = "message-created";
+  const kafka = new Kafka({
+    brokers: [config.LOCAL_KAFKA_BROKER],
+    clientId: "messages-app",
+    sasl: {
+      mechanism: "plain",
+      password: config.LOCAL_KAFKA_CONNECTION_STRING,
+      username: "$ConnectionString",
+    },
+  });
+  const producer = kafka.producer({ allowAutoTopicCreation: false });
+  const consumer = kafka.consumer({
+    allowAutoTopicCreation: false,
+    groupId: "messages-app-message-created-queue",
+    retry: { restartOnFailure: async () => false, retries: 0 },
+  });
+
+  consumer.on(consumer.events.CRASH, ({ payload: { error } }) => {
+    server.log.error({ err: error }, "message-created Kafka bridge stopped");
+  });
+  server.addHook("onReady", async () => {
+    await producer.connect();
+    await consumer.connect();
+    await runMessageCreatedConsumer(consumer, topic, queuePublisher);
+  });
+  server.addHook("onClose", async () => {
+    await Promise.all([consumer.disconnect(), producer.disconnect()]);
+  });
+
+  return new MessageCreatedEventKafkaAdapter(producer, topic);
+};
+
+const makeAppDependencies = (config: AppConfig, server: FastifyInstance) => {
   const client = makeTelemetryClient(logs.getLogger("io-messages-app"));
 
   const logger = makeApplicationInsightsLogger({
@@ -166,7 +214,9 @@ const makeAppDependencies = (config: AppConfig) => {
           aadCredentials,
         );
 
-  const messageCreatedEventPublisher = new MessageCreatedEventQueueAdapter(
+  const messageCreatedEventPublisher = makeMessageCreatedEventPublisher(
+    config,
+    server,
     messageCreatedQueueClient,
   );
 
@@ -241,7 +291,7 @@ export const createApp = (config: AppConfig): { server: FastifyInstance } => {
     remoteContentConfigurationRepository,
     remoteContentProxy,
     servicesCmsAdapter,
-  } = makeAppDependencies(config);
+  } = makeAppDependencies(config, server);
 
   mountInfoHandler(server, makeGetInfoUseCase(appInfoReader));
   mountHealthcheckHandler(

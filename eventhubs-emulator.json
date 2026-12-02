@@ -7,6 +7,15 @@
         "Name": "emulatorNs1",
         "Entities": [
           {
+            "Name": "message-created",
+            "PartitionCount": 2,
+            "ConsumerGroups": [
+              {
+                "Name": "messages-app-message-created-queue"
+              }
+            ]
+          },
+          {
             "Name": "messages",
             "PartitionCount": 2,
             "ConsumerGroups": [

@@ -21,6 +21,12 @@ services:
       context: .
       dockerfile: ./apps/messages-app/Dockerfile
     env_file: ./apps/messages-app/.env
+    environment:
+      LOCAL_KAFKA_BROKER: "eventhubs:9092"
+      LOCAL_KAFKA_CONNECTION_STRING: "Endpoint=sb://eventhubs;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
+    depends_on:
+      eventhubs-ready:
+        condition: service_completed_successfully
     ports:
       - 3000:3000
 
@@ -184,12 +190,33 @@ services:
       METADATA_SERVER: azurite
       ACCEPT_EULA: Y
 
+  eventhubs-ready:
+    image: node:24-alpine@sha256:2bdb65ed1dab192432bc31c95f94155ca5ad7fc1392fb7eb7526ab682fa5bf14
+    depends_on:
+      eventhubs:
+        condition: service_started
+    command:
+      - node
+      - --input-type=module
+      - -e
+      - |
+        import { setTimeout as delay } from "node:timers/promises";
+        for (let attempt = 0; attempt < 60; attempt++) {
+          const response = await fetch("http://eventhubs:5300/health", {
+            signal: AbortSignal.timeout(1000),
+          }).catch(() => undefined);
+          if (response?.ok) process.exit(0);
+          await delay(1000);
+        }
+        throw new Error("Event Hubs emulator did not become ready");
+
   kafka-ui:
     build:
       context: .
       dockerfile: ./kafka-ui/Dockerfile
     depends_on:
-      - "eventhubs"
+      eventhubs-ready:
+        condition: service_completed_successfully
     ports:
       - "8002:8080"
     volumes:

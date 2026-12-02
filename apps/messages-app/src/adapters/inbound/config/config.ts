@@ -46,6 +46,20 @@ const communicationStorageAccountConfigSchema = z.discriminatedUnion(
   ],
 );
 
+const localKafkaConfigSchema = z.union([
+  z.object({
+    LOCAL_KAFKA_BROKER: z.string().min(1),
+    LOCAL_KAFKA_CONNECTION_STRING: z.string().min(1),
+    NODE_ENV: z.literal("development"),
+  }),
+  z.object({
+    LOCAL_KAFKA_BROKER: z.undefined().optional(),
+    LOCAL_KAFKA_CONNECTION_STRING: z.undefined().optional(),
+    NODE_ENV: z.literal("development"),
+  }),
+  z.object({ NODE_ENV: z.literal("production") }),
+]);
+
 const serviceToRCConfigMapSchema = z.preprocess(
   (input) => {
     if (typeof input === "string") {
@@ -96,5 +110,6 @@ const baseConfigSchema = z.object({
 export const configSchema = baseConfigSchema
   .and(commonCosmosConfigSchema)
   .and(commonStorageAccountConfigSchema)
-  .and(communicationStorageAccountConfigSchema);
+  .and(communicationStorageAccountConfigSchema)
+  .and(localKafkaConfigSchema);
 export type AppConfig = z.TypeOf<typeof configSchema>;
