@@ -51,6 +51,7 @@
     "io-messages-common-legacy": "workspace:*",
     "io-ts": "catalog:",
     "io-ts-types": "catalog:",
+    "kafkajs": "catalog:",
     "lolex": "catalog:",
     "monocle-ts": "catalog:",
     "newtype-ts": "catalog:",

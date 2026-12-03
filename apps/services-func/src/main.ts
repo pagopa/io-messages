@@ -44,6 +44,7 @@ import * as E from "fp-ts/lib/Either";
 import { pipe } from "fp-ts/lib/function";
 import { HtmlToTextOptions } from "html-to-text";
 import { MessageContentBlobAdapter } from "io-messages-common-legacy/adapters/message-content";
+import { Kafka } from "kafkajs";
 
 import { pagoPaEcommerceClient } from "./clients/pagopa-ecommerce";
 import { remoteContentClient } from "./clients/remote-content";
@@ -63,9 +64,41 @@ import { initTelemetryClient } from "./utils/appinsights";
 import { getConfigOrThrow } from "./utils/config";
 import { cosmosdbInstance } from "./utils/cosmosdb";
 import { CommonMessageData } from "./utils/events/message";
+import { makeMessageProcessedPublisher } from "./utils/events/message-processed";
 import { makeRetrieveExpandedDataFromBlob } from "./utils/with-expanded-input";
 
 const config = getConfigOrThrow();
+const {
+  LOCAL_KAFKA_BROKER: localKafkaBroker,
+  LOCAL_KAFKA_CONNECTION_STRING: localKafkaConnectionString,
+} = config;
+if (
+  config.isProduction === false &&
+  Boolean(localKafkaBroker) !== Boolean(localKafkaConnectionString)
+) {
+  throw new Error(
+    "Set both LOCAL_KAFKA_BROKER and LOCAL_KAFKA_CONNECTION_STRING",
+  );
+}
+const messageProcessedPublisher =
+  config.isProduction === false &&
+  localKafkaBroker &&
+  localKafkaConnectionString
+    ? makeMessageProcessedPublisher(
+        new Kafka({
+          brokers: [localKafkaBroker],
+          clientId: "services-func",
+          connectionTimeout: 3000,
+          requestTimeout: 5000,
+          retry: { retries: 0 },
+          sasl: {
+            mechanism: "plain",
+            password: localKafkaConnectionString,
+            username: "$ConnectionString",
+          },
+        }),
+      )
+    : undefined;
 const telemetryClient = initTelemetryClient(config);
 const servicesClient = makeServicesClient(
   config.SERVICES_API_BASE_URL,
@@ -83,10 +116,14 @@ const createdMessageOutput = output.storageQueue({
   queueName: config.MESSAGE_CREATED_QUEUE_NAME,
 });
 
-const processedMessageOutput = output.storageQueue({
-  connection: "IO_COM_STORAGE",
-  queueName: config.MESSAGE_PROCESSED_QUEUE_NAME,
-});
+const processedMessageDestination = messageProcessedPublisher
+  ? { messageProcessedPublisher }
+  : {
+      processedMessageOutput: output.storageQueue({
+        connection: "IO_COM_STORAGE",
+        queueName: config.MESSAGE_PROCESSED_QUEUE_NAME,
+      }),
+    };
 
 const emailNotificationOutput = output.storageQueue({
   connection: "IO_COM_STORAGE",
@@ -259,14 +296,16 @@ const processMessageHandler = getProcessMessageHandler({
   optOutEmailSwitchDate: config.OPT_OUT_EMAIL_SWITCH_DATE,
   pendingActivationGracePeriod:
     config.PENDING_ACTIVATION_GRACE_PERIOD_SECONDS as Second,
-  processedMessageOutput,
   retrieveProcessingMessageData,
   telemetryClient,
+  ...processedMessageDestination,
 });
 
 app.storageQueue("ProcessMessage", {
   connection: "IO_COM_STORAGE",
-  extraOutputs: [processedMessageOutput],
+  extraOutputs: processedMessageDestination.processedMessageOutput
+    ? [processedMessageDestination.processedMessageOutput]
+    : [],
   handler: (queueItem, context) => processMessageHandler(context, queueItem),
   queueName: config.MESSAGE_CREATED_QUEUE_NAME,
 });
@@ -357,6 +396,7 @@ app.storageQueue("WebhookNotification", {
 const onFailedProcessMessageHandler = getOnFailedProcessMessageHandler({
   lMessageModel: messageModel,
   lMessageStatusModel: messageStatusModel,
+  messageProcessedPublisher,
   telemetryClient,
 });
 

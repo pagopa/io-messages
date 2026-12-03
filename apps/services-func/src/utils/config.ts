@@ -100,6 +100,10 @@ export const IConfig = t.intersection([
     WEBHOOK_CHANNEL_URL: NonEmptyString,
     isProduction: t.boolean,
   }),
+  t.partial({
+    LOCAL_KAFKA_BROKER: NonEmptyString,
+    LOCAL_KAFKA_CONNECTION_STRING: NonEmptyString,
+  }),
   isProduction ? IStorageAccountEndpoint : IStorageAccountConnectionString,
   MailerConfig,
 ]);

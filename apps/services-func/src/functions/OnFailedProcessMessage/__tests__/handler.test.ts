@@ -88,9 +88,11 @@ beforeEach(() => {
 
 describe("getOnFailedProcessMessageHandler", () => {
   it("GIVEN a created message event with an existing messageId WHEN the failed handler is called THEN the message status is created with input messageId and retreived fiscalCode", async () => {
+    const messageProcessedPublisher = vi.fn().mockResolvedValue(undefined);
     await getOnFailedProcessMessageHandler({
       lMessageModel,
       lMessageStatusModel,
+      messageProcessedPublisher,
       telemetryClient: mockTelemetryClient,
     })(contextMock, aCreatedMessageEvent);
 
@@ -114,9 +116,14 @@ describe("getOnFailedProcessMessageHandler", () => {
         properties: expect.objectContaining({ messageId: "A_MESSAGE_ID" }),
       }),
     );
+    expect(messageProcessedPublisher).toHaveBeenCalledExactlyOnceWith({
+      messageId: aCreatedMessageEvent.messageId,
+      outcome: "FAILED",
+    });
   });
 
   it("GIVEN a created message event with an not existing messageId WHEN the failed handler is called THEN a cosmos exception is thrown", async () => {
+    const messageProcessedPublisher = vi.fn();
     getQueryIteratorMock.mockImplementationOnce(() => ({
       [Symbol.asyncIterator]() {
         return {
@@ -132,10 +139,12 @@ describe("getOnFailedProcessMessageHandler", () => {
       getOnFailedProcessMessageHandler({
         lMessageModel,
         lMessageStatusModel,
+        messageProcessedPublisher,
         telemetryClient: mockTelemetryClient,
       })(contextMock, aCreatedMessageEvent),
     ).rejects.toEqual(
       expect.objectContaining({ kind: "COSMOS_ERROR_RESPONSE" }),
     );
+    expect(messageProcessedPublisher).not.toHaveBeenCalled();
   });
 });

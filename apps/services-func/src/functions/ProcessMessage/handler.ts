@@ -52,6 +52,10 @@ import {
   CreatedMessageEvent,
   ProcessedMessageEvent,
 } from "../../utils/events/message";
+import {
+  MessageProcessedPublisher,
+  publishMessageProcessed,
+} from "../../utils/events/message-processed";
 import { canSendMessageOnActivationWithGrace } from "../../utils/services";
 import { withDecodedInput } from "../../utils/with-decoded-input";
 import {
@@ -374,7 +378,7 @@ const createMessageOrThrow = async (
   }
 };
 
-export interface IProcessMessageHandlerInput {
+export type IProcessMessageHandlerInput = {
   readonly TTL_FOR_USER_NOT_FOUND: Ttl;
   readonly isOptInEmailEnabled: boolean;
   readonly lActivation: ActivationModel;
@@ -385,10 +389,18 @@ export interface IProcessMessageHandlerInput {
   readonly messageContentRepository: MessageContentRepository;
   readonly optOutEmailSwitchDate: UTCISODateFromString;
   readonly pendingActivationGracePeriod: Second;
-  readonly processedMessageOutput: FunctionOutput;
   readonly retrieveProcessingMessageData: DataFetcher<CommonMessageData>;
   readonly telemetryClient: ReturnType<typeof initTelemetryClient>;
-}
+} & (
+  | {
+      readonly messageProcessedPublisher: MessageProcessedPublisher;
+      readonly processedMessageOutput?: never;
+    }
+  | {
+      readonly messageProcessedPublisher?: never;
+      readonly processedMessageOutput: FunctionOutput;
+    }
+);
 
 type Handler = (c: InvocationContext, i: unknown) => Promise<void>;
 
@@ -404,6 +416,7 @@ export const getProcessMessageHandler = ({
   lProfileModel,
   lServicePreferencesModel,
   messageContentRepository,
+  messageProcessedPublisher,
   optOutEmailSwitchDate,
   pendingActivationGracePeriod,
   processedMessageOutput,
@@ -537,6 +550,11 @@ export const getProcessMessageHandler = ({
             )();
 
             context.warn(`${logPrefix}|RESULT=PROFILE_NOT_FOUND`);
+            await publishMessageProcessed(context, messageProcessedPublisher, {
+              messageId: newMessageWithoutContent.id,
+              outcome: "REJECTED",
+              rejectionReason: RejectionReasonEnum.USER_NOT_FOUND,
+            });
             return;
           }
 
@@ -569,6 +587,11 @@ export const getProcessMessageHandler = ({
             )();
 
             context.warn(`${logPrefix}|RESULT=MASTER_INBOX_DISABLED`);
+            await publishMessageProcessed(context, messageProcessedPublisher, {
+              messageId: newMessageWithoutContent.id,
+              outcome: "REJECTED",
+              rejectionReason: RejectionReasonEnum.SERVICE_NOT_ALLOWED,
+            });
             return;
           }
 
@@ -665,6 +688,11 @@ export const getProcessMessageHandler = ({
             )();
 
             context.warn(`${logPrefix}|RESULT=SENDER_BLOCKED`);
+            await publishMessageProcessed(context, messageProcessedPublisher, {
+              messageId: newMessageWithoutContent.id,
+              outcome: "REJECTED",
+              rejectionReason: RejectionReasonEnum.SERVICE_NOT_ALLOWED,
+            });
             return;
           }
 
@@ -701,23 +729,30 @@ export const getProcessMessageHandler = ({
             tagOverrides: { samplingEnabled: "false" },
           });
 
-          context.extraOutputs.set(
-            processedMessageOutput,
-            ProcessedMessageEvent.encode({
-              blockedInboxOrChannels,
-              messageId: createdMessageEvent.message.id,
-              profile: {
-                ...profile,
-                // if profile's timestamp is before email opt out switch limit date we must force isEmailEnabled to false
-                isEmailEnabled:
-                  isOptInEmailEnabled &&
-                  // eslint-disable-next-line no-underscore-dangle
-                  isBefore(profile._ts, optOutEmailSwitchDate)
-                    ? false
-                    : profile.isEmailEnabled,
-              },
-            }),
-          );
+          if (processedMessageOutput) {
+            context.extraOutputs.set(
+              processedMessageOutput,
+              ProcessedMessageEvent.encode({
+                blockedInboxOrChannels,
+                messageId: createdMessageEvent.message.id,
+                profile: {
+                  ...profile,
+                  // if profile's timestamp is before email opt out switch limit date we must force isEmailEnabled to false
+                  isEmailEnabled:
+                    isOptInEmailEnabled &&
+                    // eslint-disable-next-line no-underscore-dangle
+                    isBefore(profile._ts, optOutEmailSwitchDate)
+                      ? false
+                      : profile.isEmailEnabled,
+                },
+              }),
+            );
+          } else {
+            await publishMessageProcessed(context, messageProcessedPublisher, {
+              messageId: newMessageWithoutContent.id,
+              outcome: "PROCESSED",
+            });
+          }
         },
       ),
     ),

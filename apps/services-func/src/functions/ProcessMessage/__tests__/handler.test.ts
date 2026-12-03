@@ -416,6 +416,64 @@ describe("getprocessMessageHandler", () => {
     },
   );
 
+  it.each([undefined, new Error("Kafka unavailable")])(
+    "publishes the processed outcome without enqueuing a notification (publish error: %s)",
+    async (publishError) => {
+      findLastVersionByModelIdMock.mockReturnValueOnce(
+        TE.of(O.some(aRetrievedProfileWithAValidTimestamp)),
+      );
+      storeMessageContentMock.mockReturnValueOnce(TE.of(O.some(aBlobResult)));
+      upsertMessageMock.mockReturnValueOnce(TE.of(O.some(aRetrievedMessage)));
+      mockRetrieveProcessingMessageData.mockReturnValueOnce(
+        TE.of(O.some(aCommonMessageData)),
+      );
+
+      const messageProcessedPublisher = publishError
+        ? vi.fn().mockRejectedValue(publishError)
+        : vi.fn().mockResolvedValue(undefined);
+      const processMessageHandler = getProcessMessageHandler({
+        TTL_FOR_USER_NOT_FOUND,
+        isOptInEmailEnabled: false,
+        lActivation,
+        lMessageModel,
+        lMessageStatusModel,
+        lProfileModel,
+        lServicePreferencesModel,
+        messageContentRepository: lBlobService as any,
+        messageProcessedPublisher,
+        optOutEmailSwitchDate: aPastOptOutEmailSwitchDate,
+        pendingActivationGracePeriod:
+          DEFAULT_PENDING_ACTIVATION_GRACE_PERIOD_SECONDS as Second,
+        retrieveProcessingMessageData: mockRetrieveProcessingMessageData,
+        telemetryClient: mockTelemetryClient,
+      });
+
+      const context = createContext();
+      await processMessageHandler(
+        context,
+        JSON.stringify(aCreatedMessageEvent),
+      );
+
+      expect(upsertMessageMock).toHaveBeenCalledWith(
+        expect.objectContaining({ isPending: false }),
+      );
+      expect(upsertMessageMock).toHaveBeenCalledBefore(
+        messageProcessedPublisher,
+      );
+      expect(messageProcessedPublisher).toHaveBeenCalledExactlyOnceWith({
+        messageId: aCommonMessageData.message.id,
+        outcome: "PROCESSED",
+      });
+      expect(context.extraOutputs.set).not.toHaveBeenCalled();
+      if (publishError) {
+        expect(context.error).toHaveBeenCalledWith(
+          "MessageProcessed.publish.failed",
+          expect.objectContaining({ error: String(publishError) }),
+        );
+      }
+    },
+  );
+
   it.each`
     scenario                                           | preferenceResult                       | activationResult | messageEvent            | messageData                                                                    | optOutEmailSwitchDate         | optInEmailEnabled | expectedMessagePaymentData                                                                                | profileResult                           | storageResult  | upsertResult
     ${"with original payment message with payee"}      | ${O.some(aRetrievedServicePreference)} | ${"not-called"}  | ${aCreatedMessageEvent} | ${{ ...aCommonMessageData, content: aMessageContentWithPaymentDataWithPayee }} | ${aPastOptOutEmailSwitchDate} | ${false}          | ${aPaymentDataWithPayee}                                                                                  | ${aRetrievedProfileWithAValidTimestamp} | ${aBlobResult} | ${aRetrievedMessage}
@@ -542,6 +600,7 @@ describe("getprocessMessageHandler", () => {
       mockRetrieveProcessingMessageData.mockImplementationOnce(() =>
         TE.of(O.some(messageData)),
       );
+      const messageProcessedPublisher = vi.fn().mockResolvedValue(undefined);
       const processMessageHandler = getProcessMessageHandler({
         TTL_FOR_USER_NOT_FOUND,
         isOptInEmailEnabled: false,
@@ -551,10 +610,10 @@ describe("getprocessMessageHandler", () => {
         lProfileModel,
         lServicePreferencesModel,
         messageContentRepository: lBlobService as any,
+        messageProcessedPublisher,
         optOutEmailSwitchDate: aPastOptOutEmailSwitchDate,
         pendingActivationGracePeriod:
           DEFAULT_PENDING_ACTIVATION_GRACE_PERIOD_SECONDS as Second,
-        processedMessageOutput: mockProcessedMessageOutput,
         retrieveProcessingMessageData: mockRetrieveProcessingMessageData,
         telemetryClient: mockTelemetryClient,
       });
@@ -567,6 +626,15 @@ describe("getprocessMessageHandler", () => {
         .calls[0]?.[1];
 
       expect(result).toBe(undefined);
+
+      expect(messageProcessedPublisher).toHaveBeenCalledExactlyOnceWith({
+        messageId: messageData.message.id,
+        outcome: "REJECTED",
+        rejectionReason:
+          failureReason === "PROFILE_NOT_FOUND"
+            ? RejectionReasonEnum.USER_NOT_FOUND
+            : RejectionReasonEnum.SERVICE_NOT_ALLOWED,
+      });
 
       expect(messageStatusUpdaterMock).toHaveBeenCalledTimes(1);
 
@@ -635,6 +703,7 @@ describe("getprocessMessageHandler", () => {
       mockRetrieveProcessingMessageData.mockImplementationOnce(() =>
         TE.of(O.some(messageData)),
       );
+      const messageProcessedPublisher = vi.fn();
       const processMessageHandler = getProcessMessageHandler({
         TTL_FOR_USER_NOT_FOUND,
         isOptInEmailEnabled: false,
@@ -644,10 +713,10 @@ describe("getprocessMessageHandler", () => {
         lProfileModel,
         lServicePreferencesModel,
         messageContentRepository: lBlobService as any,
+        messageProcessedPublisher,
         optOutEmailSwitchDate: aPastOptOutEmailSwitchDate,
         pendingActivationGracePeriod:
           DEFAULT_PENDING_ACTIVATION_GRACE_PERIOD_SECONDS as Second,
-        processedMessageOutput: mockProcessedMessageOutput,
         retrieveProcessingMessageData: mockRetrieveProcessingMessageData,
         telemetryClient: mockTelemetryClient,
       });
@@ -657,6 +726,7 @@ describe("getprocessMessageHandler", () => {
       await expect(
         processMessageHandler(context, JSON.stringify(messageEvent)),
       ).rejects.toThrow();
+      expect(messageProcessedPublisher).not.toHaveBeenCalled();
 
       // check if models are being used only when expected
       expect(findLastVersionByModelIdMock).toBeCalledTimes(

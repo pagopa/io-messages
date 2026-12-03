@@ -16,6 +16,15 @@
             ]
           },
           {
+            "Name": "message-processed",
+            "PartitionCount": 2,
+            "ConsumerGroups": [
+              {
+                "Name": "Default"
+              }
+            ]
+          },
+          {
             "Name": "messages",
             "PartitionCount": 2,
             "ConsumerGroups": [

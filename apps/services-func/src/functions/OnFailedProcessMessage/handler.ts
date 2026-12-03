@@ -21,12 +21,17 @@ import { constant, pipe } from "fp-ts/lib/function";
 
 import { initTelemetryClient } from "../../utils/appinsights";
 import { CreatedMessageEvent } from "../../utils/events/message";
+import {
+  MessageProcessedPublisher,
+  publishMessageProcessed,
+} from "../../utils/events/message-processed";
 import { withDecodedInput } from "../../utils/with-decoded-input";
 import { withJsonInput } from "../../utils/with-json-input";
 
 export interface IOnFailedProcessMessageHandlerInput {
   readonly lMessageModel: MessageModel;
   readonly lMessageStatusModel: MessageStatusModel;
+  readonly messageProcessedPublisher?: MessageProcessedPublisher;
   readonly telemetryClient: ReturnType<typeof initTelemetryClient>;
 }
 
@@ -38,11 +43,12 @@ type Handler = (c: InvocationContext, i: unknown) => Promise<void>;
 export const getOnFailedProcessMessageHandler = ({
   lMessageModel,
   lMessageStatusModel,
+  messageProcessedPublisher,
   telemetryClient,
 }: IOnFailedProcessMessageHandlerInput): Handler =>
   withJsonInput(
-    withDecodedInput(CreatedMessageEvent, async (_, { messageId }) =>
-      pipe(
+    withDecodedInput(CreatedMessageEvent, async (context, { messageId }) => {
+      await pipe(
         // query for message with input messageId in order to retrieve the fiscalCode
         lMessageModel.getQueryIterator({
           parameters: [{ name: "@messageId", value: messageId }],
@@ -85,6 +91,10 @@ export const getOnFailedProcessMessageHandler = ({
         TE.getOrElse((e) => {
           throw e;
         }),
-      )(),
-    ),
+      )();
+      await publishMessageProcessed(context, messageProcessedPublisher, {
+        messageId,
+        outcome: "FAILED",
+      });
+    }),
   );
