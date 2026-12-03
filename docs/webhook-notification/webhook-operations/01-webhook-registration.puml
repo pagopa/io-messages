@@ -1,0 +1,132 @@
+@startuml
+
+title "Webhook Registration - POST /webhooks"
+
+actor "Ente" as ente
+
+box "APIM"
+  participant "API Gateway" as apim
+end box
+
+!pragma teoz true
+box "messages-app (Container App)" #LightBlue
+  participant "Webhook Config API" as webhook_api
+end box
+
+box "Azure Cosmos DB"
+  database "webhook" as webhook_db
+end box
+
+box "Azure Cache for Redis"
+  database "webhookCache" as webhook_cache
+end box
+
+note right of ente
+  **Request**
+  POST /api/v1/{serviceId}/webhooks
+
+  **Headers**
+  Ocp-Apim-Subscription-Key: <MANAGE-key>
+  Content-Type: application/json
+
+  **Request Body**
+  {
+    "callbackUrl": "https://notifiche.ente.example.org/io/events"
+  }
+end note
+
+ente -> apim : POST /api/v1/{serviceId}/webhooks
+activate ente
+activate apim
+
+apim -> webhook_api : Forward request
+activate webhook_api
+
+webhook_api -> webhook_api : Validate MANAGE key
+
+alt Invalid key
+  webhook_api -[#red]x ente : 401 Unauthorized
+end
+
+webhook_api -> webhook_api : Validate callbackUrl (HTTPS only)
+
+alt Invalid URL format or non-HTTPS
+  webhook_api -[#red]x ente : 400 Bad Request
+  note right of ente
+    Invalid URL schema (not HTTPS) or malformed URL
+  end note
+end
+
+webhook_api -> webhook_db : Check if webhook already exists for serviceId
+activate webhook_db
+
+alt Webhook already registered
+  webhook_db -[#red]> webhook_api : Exists
+  deactivate webhook_db
+  webhook_api -[#red]x ente : 409 Conflict
+  note right of ente
+    One webhook per service only.
+    Use PUT to update existing webhook.
+  end note
+end
+
+webhook_db -[#green]> webhook_api : Not found
+deactivate webhook_db
+
+note right of webhook_api
+  **Generated**
+  webhookId: b741336c-e238-4f86-bd23-a7837e571842
+  secret: whsec_<32-bytes-base64>
+
+  Secret is generated ONLY here
+  and never returned again
+end note
+
+webhook_api -> webhook_db : Create webhook document with new webhookId and secret
+activate webhook_db
+
+alt Error from Cosmos
+  webhook_db -[#red]> webhook_api : Transient error
+  webhook_api -[#red]x ente : 500 Internal Server Error
+  deactivate webhook_db
+end
+
+webhook_db -[#green]> webhook_api : Success
+deactivate webhook_db
+
+webhook_api -> webhook_cache : Store webhook configuration in cache
+activate webhook_cache
+
+alt Error from Redis
+  webhook_cache -[#orange]> webhook_api : Transient error
+  note right of webhook_api
+    Cache error is logged but ignored.
+    Registration proceeds successfully.
+    Next GET will rebuild cache from DB.
+  end note
+  deactivate webhook_cache
+else Success
+  webhook_cache -[#green]> webhook_api : Success
+  deactivate webhook_cache
+end
+
+note right of ente
+  **Response (201 Created)**
+  {
+    "webhookId": "b741336c-e238-4f86-bd23-a7837e571842",
+    "secret": "whsec_<segreto-generato>"
+  }
+
+  ⚠️ IMPORTANT:
+  - Secret is returned ONLY in this response
+  - Registration immediately enables notifications
+end note
+
+webhook_api -[#green]> apim : 201 Created
+apim -[#green]> ente : 201 Created
+
+deactivate webhook_api
+deactivate apim
+deactivate ente
+
+@enduml

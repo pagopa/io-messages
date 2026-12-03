@@ -1,0 +1,201 @@
+@startuml
+
+title "Event Capture and Queue - Message Event Lifecycle"
+
+!pragma teoz true
+
+actor "IO System" as io_system
+
+box "Azure Event Hub" #LightBlue
+  participant "upsertedMessageTopic" as upsert_topic
+  participant "readMessageTopic" as read_topic
+  participant "archivedMessageTopic" as archive_topic
+end box
+
+box "messages-app (Azure App Service)" #LightGreen
+  participant "Message Event Consumer" as event_consumer
+end box
+
+box "Azure Cache for Redis"
+  database "WebhookCache" as webhook_cache
+end box
+
+box "Azure Storage Account (newStorageAccount)" #LightYellow
+  queue "newMessageEventQueue" as message_queue
+  queue "webhookRetrieveErrorQueue" as error_queue
+end box
+
+box "messages-func (Azure Functions)" #LightGreen
+  participant "WebhookDataFailoverFunction" as failover_func
+end box
+
+box "Azure Cosmos DB" #LightBlue
+  database "webhook" as webhook_db
+end box
+
+note right of io_system
+  **Message State Changes**
+  - created, processed, read or archived
+end note
+
+note right of event_consumer
+  **Message Event Consumer**
+  - Continuously read all three topics
+end note
+
+upsert_topic -[#green]> event_consumer : Event received
+read_topic -[#green]> event_consumer : Event received  
+archive_topic -[#green]> event_consumer : Event received
+
+activate event_consumer
+
+event_consumer -> webhook_cache : Get webhook config by serviceId
+activate webhook_cache
+
+alt Cache hit
+  webhook_cache -[#green]> event_consumer : Webhook config\n(callbackUrl, secret)
+  deactivate webhook_cache
+  
+  note right of event_consumer
+    Webhook config available
+    Proceed to queue with config
+  end note
+  
+  event_consumer -> message_queue : Enqueue event with webhook config
+  activate message_queue
+  message_queue -[#green]> event_consumer : Event queued
+  deactivate message_queue
+  
+else Cache miss
+  webhook_cache -[#orange]> event_consumer : Miss
+  deactivate webhook_cache
+  
+  note right of event_consumer
+    Cache miss - query Cosmos DB
+    to retrieve webhook config
+  end note
+  
+  event_consumer -> webhook_db : Query webhook config by serviceId
+  activate webhook_db
+  
+  alt Webhook found in DB
+    webhook_db -[#green]> event_consumer : Webhook config\n(callbackUrl, secret)
+    deactivate webhook_db
+    
+    note right of event_consumer
+      Config found in DB
+      Update cache for future requests
+    end note
+    
+    event_consumer -> webhook_cache : Store webhook config in cache
+    
+    event_consumer -> message_queue : Enqueue event with webhook config
+    activate message_queue
+    message_queue -[#green]> event_consumer : Event queued
+    deactivate message_queue
+    
+  else Webhook not found (404)
+    webhook_db -[#red]> event_consumer : 404 Not found
+    deactivate webhook_db
+    
+    note right of event_consumer
+      **Webhook was deleted after event capture**
+      
+      No webhook exists → NO delivery possible
+      Message will NOT be enqueued
+      
+      Cache "not found" marker to avoid 
+      future DB queries for this serviceId
+    end note
+    
+    event_consumer -> webhook_cache : Store "not found" marker in cache
+    
+  else DB error (transient)
+    webhook_db -[#red]x event_consumer : Query failed
+    deactivate webhook_db
+    
+    note right of event_consumer
+      Database query failed with transient error
+      Cannot determine webhook status
+      Enqueue for failover processing
+    end note
+    
+    event_consumer -> error_queue : Enqueue to webhookRetrieveErrorQueue
+    activate error_queue
+    error_queue -[#orange]> event_consumer : Event queued for failover
+    deactivate error_queue
+  
+  end
+  
+else Cache error (transient)
+  webhook_cache -[#red]x event_consumer : Query failed
+  deactivate webhook_cache
+  
+  note right of event_consumer
+    Cache query failed with transient error
+    Cannot proceed with normal flow
+    Enqueue for failover processing
+  end note
+  
+  event_consumer -> error_queue : Enqueue to webhookRetrieveErrorQueue
+  activate error_queue
+  error_queue -[#orange]> event_consumer : Event queued for failover
+  deactivate error_queue
+
+end
+
+note right of failover_func
+  **WebhookDataFailoverFunction**
+  Triggered when event arrives in
+  webhookRetrieveErrorQueue (from DB error only)
+  
+  Responsibilities:
+  - Retry query webhook config from DB
+  - Handle deliveryAttempts
+end note
+
+error_queue -> failover_func : Queue trigger with event
+activate failover_func
+
+failover_func -> webhook_db : Query webhook config by serviceId
+activate webhook_db
+
+alt Webhook found
+  webhook_db -[#green]> failover_func : Webhook config\n(callbackUrl, secret)
+  deactivate webhook_db
+  
+  note right of failover_func
+    Config retrieved from DB
+    Update cache for future requests
+  end note
+  
+  failover_func -> webhook_cache : Store webhook config in cache
+  
+  failover_func -> message_queue : Enqueue event with webhook config
+  activate message_queue
+  message_queue -[#green]> failover_func : Event queued
+  deactivate message_queue
+  
+else Webhook not found (404)
+  webhook_db -[#red]> failover_func : 404 Not found
+  deactivate webhook_db
+  
+  note right of failover_func
+    **Webhook was deleted after event capture**
+    
+    No webhook exists → NO delivery possible
+    Message will NOT be enqueued
+    
+    Cache "not found" marker to avoid 
+    future DB queries for this serviceId
+  end note
+  
+  failover_func -> webhook_cache : Store "not found" marker in cache
+  
+end
+
+deactivate failover_func
+
+deactivate event_consumer
+
+@enduml

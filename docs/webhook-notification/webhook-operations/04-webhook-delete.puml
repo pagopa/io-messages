@@ -1,0 +1,118 @@
+@startuml
+
+title "Webhook Deletion - DELETE /webhooks"
+
+actor "Ente" as ente
+
+box "APIM"
+  participant "API Gateway" as apim
+end box
+
+!pragma teoz true
+box "messages-app (Container App)" #LightBlue
+  participant "Webhook Config API" as webhook_api
+end box
+
+box "Azure Cosmos DB"
+  database "webhook" as webhook_db
+end box
+
+box "Azure Cache for Redis"
+  database "webhookCache" as webhook_cache
+end box
+
+note right of ente
+  **Request**
+  DELETE /api/v1/{serviceId}/webhooks
+
+  **Headers**
+  Ocp-Apim-Subscription-Key: <chiave-MANAGE>
+
+  **Effects:**
+  - Stops new message deliveries
+  - Webhook is permanently deleted
+  - In-flight requests may still complete
+  - New registration will generate new secret
+end note
+
+ente -> apim : DELETE /api/v1/{serviceId}/webhooks
+activate ente
+activate apim
+
+apim -> webhook_api : Forward request
+activate webhook_api
+
+webhook_api -> webhook_api : Validate MANAGE key
+
+alt Invalid key
+  webhook_api -[#red]x ente : 401 Unauthorized
+end
+
+webhook_api -> webhook_db : Get existing webhook by serviceId
+activate webhook_db
+
+alt Webhook not found
+  webhook_db -[#red]> webhook_api : Not found (404)
+  deactivate webhook_db
+  webhook_api -[#red]x ente : 404 Not Found
+  note right of ente
+    No webhook registered for this service.
+  end note
+end
+
+alt Error from Cosmos
+  webhook_db -[#red]> webhook_api : Transient error
+  webhook_api -[#red]x ente : 500 Internal Server Error
+  deactivate webhook_db
+end
+
+webhook_db -[#green]> webhook_api : Webhook data
+deactivate webhook_db
+
+webhook_api -> webhook_db : Delete webhook document
+activate webhook_db
+
+alt Error from Cosmos
+  webhook_db -[#red]> webhook_api : Transient error
+  webhook_api -[#red]x ente : 500 Internal Server Error
+  deactivate webhook_db
+end
+
+webhook_db -[#green]> webhook_api : Success
+deactivate webhook_db
+
+webhook_api -> webhook_cache : Invalidate cache for this webhook
+activate webhook_cache
+
+alt Error from Redis
+  webhook_cache -[#orange]> webhook_api : Transient error
+  note right of webhook_api
+    Cache error is logged but ignored.
+    Webhook has been deleted from DB.
+    Cache will be rebuilt on next GET (404).
+  end note
+  deactivate webhook_cache
+else Success
+  webhook_cache -[#green]> webhook_api : Success
+  deactivate webhook_cache
+end
+
+note right of ente
+  **Response (204 No Content)**
+  Empty body
+
+  Webhook has been deleted.
+
+  **Post-Deletion Behavior:**
+  - New and pending message events are not delivered
+  - In-flight HTTP requests may still complete
+end note
+
+webhook_api -[#green]> apim : 204 No Content
+apim -[#green]> ente : 204 No Content
+
+deactivate webhook_api
+deactivate apim
+deactivate ente
+
+@enduml
