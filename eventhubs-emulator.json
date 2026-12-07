@@ -20,7 +20,7 @@
             "PartitionCount": 2,
             "ConsumerGroups": [
               {
-                "Name": "Default"
+                "Name": "messages-app-message-processed-queue"
               }
             ]
           },

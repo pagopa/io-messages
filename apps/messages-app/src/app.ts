@@ -23,6 +23,7 @@ import { mountHealthcheckHandler } from "./adapters/inbound/fastify/healthcheck.
 import { mountInfoHandler } from "./adapters/inbound/fastify/info.handler.js";
 import { mountUpsertMessageStatusHandler } from "./adapters/inbound/fastify/upsert-message-status.handler.js";
 import { runMessageCreatedConsumer } from "./adapters/inbound/kafka/message-created.consumer.js";
+import { runMessageProcessedConsumer } from "./adapters/inbound/kafka/message-processed.consumer.js";
 import { CryptoAdapter } from "./adapters/outbound/crypto/crypto.adapter.js";
 import { CosmosClientHealthcheckAdapter } from "./adapters/outbound/healthcheckers/cosmos.adapter.js";
 import { LoggerHealthcheckAdapter } from "./adapters/outbound/healthcheckers/logger.adapter.js";
@@ -33,6 +34,7 @@ import { MessageCreatedEventQueueAdapter } from "./adapters/outbound/message/mes
 import { MessageCreatedEventKafkaAdapter } from "./adapters/outbound/message/message-created-kafka.adapter.js";
 import { MessageMetadataCosmosAdapter } from "./adapters/outbound/message/message-metadata.adapter.js";
 import { MessageStatusCosmosAdapter } from "./adapters/outbound/message/message-status.adapter.js";
+import { makeProcessedMessageQueueForwarder } from "./adapters/outbound/message/processed-message-queue.adapter.js";
 import { BlobProcessingMessagePayloadStore } from "./adapters/outbound/message/processing-message.adapter.js";
 import { PackageJsonAppInfoReader } from "./adapters/outbound/package-json/package-json-app-info-reader.js";
 import { PagoPAEcommerceHttpClientAdapter } from "./adapters/outbound/pagopa-ecommerce/pagopa-ecommerce.js";
@@ -88,6 +90,7 @@ const makeMessageCreatedEventPublisher = (
   config: AppConfig,
   server: FastifyInstance,
   queueClient: QueueClient,
+  communicationStorage: BlobServiceClient,
 ) => {
   const queuePublisher = new MessageCreatedEventQueueAdapter(queueClient);
   if (
@@ -113,17 +116,49 @@ const makeMessageCreatedEventPublisher = (
     groupId: "messages-app-message-created-queue",
     retry: { restartOnFailure: async () => false, retries: 0 },
   });
+  const processedConsumer = kafka.consumer({
+    allowAutoTopicCreation: false,
+    groupId: "messages-app-message-processed-queue",
+    retry: { restartOnFailure: async () => false, retries: 0 },
+  });
+  const forwardProcessedMessage = makeProcessedMessageQueueForwarder(
+    communicationStorage.getContainerClient(
+      config.PROCESSING_MESSAGE_CONTAINER_NAME,
+    ),
+    new QueueClient(
+      config.COMMUNICATION_STORAGE_ACCOUNT_CONNECTION_STRING,
+      config.MESSAGE_PROCESSED_QUEUE_NAME,
+    ),
+  );
 
   consumer.on(consumer.events.CRASH, ({ payload: { error } }) => {
     server.log.error({ err: error }, "message-created Kafka bridge stopped");
   });
+  processedConsumer.on(
+    processedConsumer.events.CRASH,
+    ({ payload: { error } }) => {
+      server.log.error(
+        { err: error },
+        "message-processed Kafka bridge stopped",
+      );
+    },
+  );
   server.addHook("onReady", async () => {
     await producer.connect();
     await consumer.connect();
     await runMessageCreatedConsumer(consumer, topic, queuePublisher);
+    await processedConsumer.connect();
+    await runMessageProcessedConsumer(
+      processedConsumer,
+      forwardProcessedMessage,
+    );
   });
   server.addHook("onClose", async () => {
-    await Promise.all([consumer.disconnect(), producer.disconnect()]);
+    await Promise.all([
+      consumer.disconnect(),
+      processedConsumer.disconnect(),
+      producer.disconnect(),
+    ]);
   });
 
   return new MessageCreatedEventKafkaAdapter(producer, topic);
@@ -218,6 +253,7 @@ const makeAppDependencies = (config: AppConfig, server: FastifyInstance) => {
     config,
     server,
     messageCreatedQueueClient,
+    communicationStorageAccountClient,
   );
 
   const servicesCmsAdapter = new ServicesCmsHttpClientAdapter(

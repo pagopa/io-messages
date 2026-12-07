@@ -729,27 +729,29 @@ export const getProcessMessageHandler = ({
             tagOverrides: { samplingEnabled: "false" },
           });
 
+          const notificationPayload = ProcessedMessageEvent.encode({
+            blockedInboxOrChannels,
+            messageId: newMessageWithoutContent.id,
+            profile: {
+              ...profile,
+              // if profile's timestamp is before email opt out switch limit date we must force isEmailEnabled to false
+              isEmailEnabled:
+                isOptInEmailEnabled &&
+                // eslint-disable-next-line no-underscore-dangle
+                isBefore(profile._ts, optOutEmailSwitchDate)
+                  ? false
+                  : profile.isEmailEnabled,
+            },
+          });
           if (processedMessageOutput) {
             context.extraOutputs.set(
               processedMessageOutput,
-              ProcessedMessageEvent.encode({
-                blockedInboxOrChannels,
-                messageId: createdMessageEvent.message.id,
-                profile: {
-                  ...profile,
-                  // if profile's timestamp is before email opt out switch limit date we must force isEmailEnabled to false
-                  isEmailEnabled:
-                    isOptInEmailEnabled &&
-                    // eslint-disable-next-line no-underscore-dangle
-                    isBefore(profile._ts, optOutEmailSwitchDate)
-                      ? false
-                      : profile.isEmailEnabled,
-                },
-              }),
+              notificationPayload,
             );
           } else {
             await publishMessageProcessed(context, messageProcessedPublisher, {
               messageId: newMessageWithoutContent.id,
+              notificationPayload,
               outcome: "PROCESSED",
             });
           }

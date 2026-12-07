@@ -50,6 +50,10 @@ const localKafkaConfigSchema = z.union([
   z.object({
     LOCAL_KAFKA_BROKER: z.string().min(1),
     LOCAL_KAFKA_CONNECTION_STRING: z.string().min(1),
+    MESSAGE_PROCESSED_QUEUE_NAME: z
+      .string()
+      .min(3)
+      .default("message-processed"),
     NODE_ENV: z.literal("development"),
   }),
   z.object({

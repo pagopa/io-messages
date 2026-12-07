@@ -44,6 +44,7 @@ import * as E from "fp-ts/lib/Either";
 import { pipe } from "fp-ts/lib/function";
 import { HtmlToTextOptions } from "html-to-text";
 import { MessageContentBlobAdapter } from "io-messages-common-legacy/adapters/message-content";
+import { upsertBlobFromObject } from "io-messages-common-legacy/adapters/utils";
 import { Kafka } from "kafkajs";
 
 import { pagoPaEcommerceClient } from "./clients/pagopa-ecommerce";
@@ -80,25 +81,6 @@ if (
     "Set both LOCAL_KAFKA_BROKER and LOCAL_KAFKA_CONNECTION_STRING",
   );
 }
-const messageProcessedPublisher =
-  config.isProduction === false &&
-  localKafkaBroker &&
-  localKafkaConnectionString
-    ? makeMessageProcessedPublisher(
-        new Kafka({
-          brokers: [localKafkaBroker],
-          clientId: "services-func",
-          connectionTimeout: 3000,
-          requestTimeout: 5000,
-          retry: { retries: 0 },
-          sasl: {
-            mechanism: "plain",
-            password: localKafkaConnectionString,
-            username: "$ConnectionString",
-          },
-        }),
-      )
-    : undefined;
 const telemetryClient = initTelemetryClient(config);
 const servicesClient = makeServicesClient(
   config.SERVICES_API_BASE_URL,
@@ -115,15 +97,6 @@ const createdMessageOutput = output.storageQueue({
   connection: "IO_COM_STORAGE",
   queueName: config.MESSAGE_CREATED_QUEUE_NAME,
 });
-
-const processedMessageDestination = messageProcessedPublisher
-  ? { messageProcessedPublisher }
-  : {
-      processedMessageOutput: output.storageQueue({
-        connection: "IO_COM_STORAGE",
-        queueName: config.MESSAGE_PROCESSED_QUEUE_NAME,
-      }),
-    };
 
 const emailNotificationOutput = output.storageQueue({
   connection: "IO_COM_STORAGE",
@@ -283,6 +256,42 @@ app.http("GetMessage", {
 // ---------------------------------------------------------------------------
 // Queue Trigger: ProcessMessage
 // ---------------------------------------------------------------------------
+
+const messageProcessedPublisher =
+  config.isProduction === false &&
+  localKafkaBroker &&
+  localKafkaConnectionString
+    ? makeMessageProcessedPublisher(
+        new Kafka({
+          brokers: [localKafkaBroker],
+          clientId: "services-func",
+          connectionTimeout: 3000,
+          requestTimeout: 5000,
+          retry: { retries: 0 },
+          sasl: {
+            mechanism: "plain",
+            password: localKafkaConnectionString,
+            username: "$ConnectionString",
+          },
+        }),
+        (blobName, payload) =>
+          upsertBlobFromObject(
+            blobServiceClientForIO,
+            config.PROCESSING_MESSAGE_CONTAINER_NAME,
+            blobName,
+            payload,
+          ),
+      )
+    : undefined;
+
+const processedMessageDestination = messageProcessedPublisher
+  ? { messageProcessedPublisher }
+  : {
+      processedMessageOutput: output.storageQueue({
+        connection: "IO_COM_STORAGE",
+        queueName: config.MESSAGE_PROCESSED_QUEUE_NAME,
+      }),
+    };
 
 const processMessageHandler = getProcessMessageHandler({
   TTL_FOR_USER_NOT_FOUND: config.TTL_FOR_USER_NOT_FOUND,

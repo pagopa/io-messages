@@ -462,6 +462,11 @@ describe("getprocessMessageHandler", () => {
       );
       expect(messageProcessedPublisher).toHaveBeenCalledExactlyOnceWith({
         messageId: aCommonMessageData.message.id,
+        notificationPayload: ProcessedMessageEvent.encode({
+          blockedInboxOrChannels: [],
+          messageId: aCommonMessageData.message.id,
+          profile: aRetrievedProfileWithAValidTimestamp,
+        }),
         outcome: "PROCESSED",
       });
       expect(context.extraOutputs.set).not.toHaveBeenCalled();
