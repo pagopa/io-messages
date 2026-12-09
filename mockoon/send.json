@@ -98,7 +98,7 @@
         },
         {
           "uuid": "bee58e48-bec9-4619-9ca3-03ed1a10234c",
-          "body": "{\n  \"iun\": \"RBII-HBSZ-MHGQ-068014-B-5\",\n  \"mandateId\": \"f47ac10b-58cc-4372-a567-0e02b2c3d479\",\n  \"recipientInfo\": {\n    \"denomination\": \"Nome Cognome\",\n    \"taxId\": \"CGNNMO01T10A944Q\"\n  }\n}",
+          "body": "{\n  \"iun\": \"RBII-HBSZ-MHGQ-068014-B-5\",\n  \"mandateId\": \"f47ac10b-58cc-4372-a567-0e02b2c3d479\",\n  \"recipientInfo\": {\n    \"denomination\": \"Nome Cognome\",\n    \"taxId\": \"LVTEST00A00A198X\"\n  }\n}",
           "latency": 0,
           "statusCode": 403,
           "label": "",
@@ -125,7 +125,7 @@
         },
         {
           "uuid": "259b5202-5f74-4fd7-a755-760b4cf280e9",
-          "body": "{\n  \"iun\": \"RBII-HBSZ-MHGQ-068014-B-5\",\n  \"mandateId\": \"f47ac10b-58cc-4372-a567-0e02b2c3d479\",\n  \"recipientInfo\": {\n    \"denomination\": \"Nome Cognome\",\n    \"taxId\": \"CGNNMO01T10A944Q\"\n  }\n}",
+          "body": "{\n  \"iun\": \"RBII-HBSZ-MHGQ-068014-B-5\",\n  \"mandateId\": \"f47ac10b-58cc-4372-a567-0e02b2c3d479\",\n  \"recipientInfo\": {\n    \"denomination\": \"Nome Cognome\",\n    \"taxId\": \"LVTEST00A00A198X\"\n  }\n}",
           "latency": 0,
           "statusCode": 403,
           "label": "",
@@ -164,7 +164,7 @@
       "responses": [
         {
           "uuid": "1bd9fd59-aa80-481a-8803-a2ff2e6d647c",
-          "body": "{\n  \"attachments\": [\n    {\n      \"category\": \"DOCUMENT\",\n      \"content_type\": \"application/pdf\",\n      \"id\": \"attachment123\",\n      \"name\": \"documento.pdf\",\n      \"url\": \"https://example.com/documento.pdf\"\n    }\n  ],\n  \"details\": {\n    \"abstract\": \"Notifica relativa a pagamento F24\",\n    \"completedPayments\": [\"302000100000019421\"],\n    \"isCancelled\": false,\n    \"iun\": \"ABCD-EFGH-IJKL-123456-M-7\",\n    \"notificationStatusHistory\": [\n      {\n        \"activeFrom\": \"2025-09-15T10:00:00+02:00\",\n        \"relatedTimelineElements\": [\"element1\", \"element2\"],\n        \"status\": \"ACCEPTED\"\n      },\n      {\n        \"activeFrom\": \"2025-09-16T09:30:00+02:00\",\n        \"relatedTimelineElements\": [\"element3\"],\n        \"status\": \"DELIVERED\"\n      }\n    ],\n    \"recipients\": [\n      {\n        \"denomination\": \"Mario Rossi\",\n        \"payment\": {\n          \"creditorTaxId\": \"77777777777\",\n          \"noticeCode\": \"302000100000019421\"\n        },\n        \"recipientType\": \"PF\",\n        \"taxId\": \"RSSMRA85M01H501U\"\n      }\n    ],\n    \"senderDenomination\": \"Comune di Esempio\",\n    \"subject\": \"Avviso di notifica\"\n  }\n}",
+          "body": "{\n  \"attachments\": [\n    {\n      \"category\": \"DOCUMENT\",\n      \"content_type\": \"application/pdf\",\n      \"id\": \"attachment123\",\n      \"name\": \"documento.pdf\",\n      \"url\": \"https://example.com/documento.pdf\"\n    }\n  ],\n  \"details\": {\n    \"abstract\": \"Notifica relativa a pagamento F24\",\n    \"completedPayments\": [\"302000100000019421\"],\n    \"isCancelled\": false,\n    \"iun\": \"ABCD-EFGH-IJKL-123456-M-7\",\n    \"notificationStatusHistory\": [\n      {\n        \"activeFrom\": \"2025-09-15T10:00:00+02:00\",\n        \"relatedTimelineElements\": [\"element1\", \"element2\"],\n        \"status\": \"ACCEPTED\"\n      },\n      {\n        \"activeFrom\": \"2025-09-16T09:30:00+02:00\",\n        \"relatedTimelineElements\": [\"element3\"],\n        \"status\": \"DELIVERED\"\n      }\n    ],\n    \"recipients\": [\n      {\n        \"denomination\": \"Mario Rossi\",\n        \"payment\": {\n          \"creditorTaxId\": \"77777777777\",\n          \"noticeCode\": \"302000100000019421\"\n        },\n        \"recipientType\": \"PF\",\n        \"taxId\": \"LVTEST00A00A200X\"\n      }\n    ],\n    \"senderDenomination\": \"Comune di Esempio\",\n    \"subject\": \"Avviso di notifica\"\n  }\n}",
           "latency": 0,
           "statusCode": 200,
           "label": "",

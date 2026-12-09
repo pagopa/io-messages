@@ -85,7 +85,7 @@ const aRetrievedService: RetrievedService = {
   version: 1 as NonNegativeInteger,
 };
 
-const aFiscalCode = "FRLFRC74E04B157I" as FiscalCode;
+const aFiscalCode = "LVTEST00A00A199X" as FiscalCode;
 const aDate = new Date();
 
 const aNewMessageWithoutContent: NewMessageWithoutContent = {

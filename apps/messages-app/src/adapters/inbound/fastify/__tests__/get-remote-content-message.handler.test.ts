@@ -15,7 +15,7 @@ import { LollipopHeadersBuildError } from "../../../../application/ports/lc-para
 import { RemoteContentMessageBadGatewayError } from "../../../../application/ports/remote-content-message.js";
 import { mountGetRemoteContentMessageHandler } from "../get-remote-content-message.handler.js";
 
-const fiscalCode = FiscalCodeSchema.parse("RSSMRA80A01H501U");
+const fiscalCode = FiscalCodeSchema.parse("LVTEST00A00A197X");
 const messageId = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 
 const userIdentity = {

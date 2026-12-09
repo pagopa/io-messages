@@ -21,7 +21,7 @@ const aProcessingMessagePayload: ProcessingMessagePayload = {
   message: {
     createdAt: "2026-08-27T09:00:00.000Z",
     featureLevelType: "STANDARD",
-    fiscalCode: fiscalCodeSchema.parse("SPNDNL80R13C555X"),
+    fiscalCode: fiscalCodeSchema.parse("LVTEST00A00A196X"),
     id: messageId,
     indexedId: messageId,
     senderServiceId: "service-id",

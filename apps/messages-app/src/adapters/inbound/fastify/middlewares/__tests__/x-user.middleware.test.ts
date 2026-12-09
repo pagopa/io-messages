@@ -9,7 +9,7 @@ const validUserIdentity: UserIdentity = {
   assertion_ref: `sha256-${"A".repeat(44)}`,
   date_of_birth: "1980-01-01",
   family_name: "Rossi",
-  fiscal_code: FiscalCodeSchema.parse("RSSMRA80A01H501U"),
+  fiscal_code: FiscalCodeSchema.parse("LVTEST00A00A197X"),
   name: "Mario",
   session_tracking_id: "session-tracking-id",
   spid_email: "mario.rossi@example.com",

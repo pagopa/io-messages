@@ -17,7 +17,7 @@ const xUser = Buffer.from(
   JSON.stringify({
     date_of_birth: "1980-01-01",
     family_name: "Rossi",
-    fiscal_code: "RSSMRA80A01H501U",
+    fiscal_code: "LVTEST00A00A197X",
     name: "Mario",
     spid_level: "https://www.spid.gov.it/SpidL2",
   }),
@@ -48,7 +48,7 @@ describe("mountGetRemoteContentMessagePreconditionHandler", () => {
     expect(response.json()).toEqual(precondition);
     expect(useCase).toHaveBeenCalledWith({
       assertionRef: undefined,
-      fiscalCode: "RSSMRA80A01H501U",
+      fiscalCode: "LVTEST00A00A197X",
       lollipopRequestHeaders: expect.objectContaining({ "x-user": xUser }),
       messageId,
     });

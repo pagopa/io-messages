@@ -68,7 +68,7 @@ import { toEnrichedMessageWithContent } from "../getMessagesFunctions/getMessage
 import { GetMessagesHandler } from "../handler";
 vi.stubEnv("APPLICATIONINSIGHTS_CONNECTION_STRING", "foo");
 
-const aFiscalCode = "FRLFRC74E04B157I" as FiscalCode;
+const aFiscalCode = "LVTEST00A00A199X" as FiscalCode;
 const aMessageId = "A_MESSAGE_ID" as NonEmptyString;
 const aPendingMessageId = "A_PENDING_MESSAGE_ID" as NonEmptyString;
 

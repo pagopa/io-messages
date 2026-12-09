@@ -13,7 +13,7 @@ import {
 } from "../../../../application/ports/remote-content-message-attachment.js";
 import { mountGetRemoteContentMessageAttachmentHandler } from "../get-remote-content-message-attachment.handler.js";
 
-const fiscalCode = FiscalCodeSchema.parse("RSSMRA80A01H501U");
+const fiscalCode = FiscalCodeSchema.parse("LVTEST00A00A197X");
 const messageId = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 const attachmentPath =
   "delivery/notifications/received/IUN/attachments/documents/0";

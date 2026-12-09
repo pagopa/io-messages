@@ -12,7 +12,7 @@ import { thumbprintSchema } from "../definitions/thumbprint.js";
 export const aBearerToken = "aBearerTokenJWT";
 export const aPubKey = "aPubKey";
 export const aFiscalCode: FiscalCode =
-  fiscalCodeSchema.parse("RMLGNN97R06F158N");
+  fiscalCodeSchema.parse("LVTEST00A00A198X");
 
 export const anAssertionRef = assertionRefSchema.parse(
   "sha256-6LvipIvFuhyorHpUqK3HjySC5Y6gshXHFBhU9EJ4DoM=",

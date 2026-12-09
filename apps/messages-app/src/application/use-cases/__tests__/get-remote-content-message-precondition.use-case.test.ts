@@ -22,7 +22,7 @@ import { makeGetRemoteContentMessagePreconditionUseCase } from "../get-remote-co
 const messageId = "01JAQ4HYBR5JZCS6K0DT7M1EV8";
 const configurationId = "01JAQ4HYBR5JZCS6K0DT7M1EV9";
 const serviceId = "01JHYBR5JZCS6K0DT7M1EV8N2F";
-const fiscalCode = FiscalCodeSchema.parse("RSSMRA80A01H501U");
+const fiscalCode = FiscalCodeSchema.parse("LVTEST00A00A197X");
 const precondition = { markdown: "a precondition", title: "a title" };
 
 const lollipopRequestHeaders = {

@@ -44,7 +44,7 @@ import { makeCreateMessageUseCase } from "../create-message.use-case.js";
 const messageId = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 const serviceId = "01ARZ3NDEKTSV4RRFFQ69G5FAW";
 const configurationId = "01ARZ3NDEKTSV4RRFFQ69G5FAX";
-const fiscalCode = fiscalCodeSchema.parse("RSSMRA80A01H501U");
+const fiscalCode = fiscalCodeSchema.parse("LVTEST80A01A197X");
 const anotherFiscalCode = fiscalCodeSchema.parse("AAABBB00A00A000A");
 const clientIp = clientIpSchema.parse("192.0.2.10");
 const now = new Date("2026-08-28T12:00:00.000Z");
@@ -948,7 +948,7 @@ describe("makeCreateMessageUseCase", () => {
 
   it("stores the path fiscal code as a branded value", async () => {
     const pathFiscalCode: FiscalCode =
-      fiscalCodeSchema.parse("VRDLGI80A01H501U");
+      fiscalCodeSchema.parse("LVTEST80A01A198X");
 
     await useCase(
       anInput({

@@ -41,7 +41,7 @@
             {
               "target": "params",
               "modifier": "fiscalCode",
-              "value": "RMLGNN97R06F158N",
+              "value": "LVTEST00A00A198X",
               "invert": false,
               "operator": "equals"
             }

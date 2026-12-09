@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MalformedEntityError } from "../../../../application/ports/error.js";
 import { ProfileCosmosAdapter } from "../profile.adapter.js";
 
-const fiscalCode = FiscalCodeSchema.parse("RSSMRA80A01H501U");
+const fiscalCode = FiscalCodeSchema.parse("LVTEST00A00A197X");
 const profile = {
   fiscalCode,
   id: `${fiscalCode}-0000000000000001`,

@@ -5,9 +5,9 @@ import { describe, expect, test, vi } from "vitest";
 import { CreateOrUpdateInstallationRepository } from "../../installation";
 import { makeCreateOrUpdateInstallationUseCase } from "../create-or-update-installation";
 
-const fiscalCode = "RSSMRA80A01H501U" as FiscalCode;
+const fiscalCode = "LVTEST00A00A197X" as FiscalCode;
 const fiscalCodeHash =
-  "82e98709e2f96efd33bed69e81ab7e25e2f363dd804e4014c46f36b9805bff6e";
+  "ab49971d48f7405ff72c4bd595a29793c2cf77fbc68a9db07e0b9d236c85c7b4";
 
 describe("CreateOrUpdateInstallationUseCase", () => {
   test("maps the installation to the notification queue message", async () => {

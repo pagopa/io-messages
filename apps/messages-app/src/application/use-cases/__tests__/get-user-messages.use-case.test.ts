@@ -41,7 +41,7 @@ import {
   makeGetMessagesByUserUseCase,
 } from "../get-user-messages.use-case.js";
 
-const aFiscalCode = FiscalCodeSchema.parse("RSSMRA80A01H501U");
+const aFiscalCode = FiscalCodeSchema.parse("LVTEST00A00A197X");
 const aPnServiceId = "pn-service-id";
 
 const ULID_A = "01JAQ4HYBR5JZCS6K0DT7M1EV8";

@@ -16,7 +16,7 @@ import type { UpdateMessageStatusUseCase } from "../../../../application/use-cas
 
 import { mountUpsertMessageStatusHandler } from "../upsert-message-status.handler.js";
 
-const fiscalCode = FiscalCodeSchema.parse("RSSMRA80A01H501U");
+const fiscalCode = FiscalCodeSchema.parse("LVTEST00A00A197X");
 const messageId = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 const status: MessageStatus = {
   fiscalCode,

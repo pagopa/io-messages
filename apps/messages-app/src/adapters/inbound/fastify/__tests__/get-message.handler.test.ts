@@ -16,7 +16,7 @@ import type { GetMessageUseCase } from "../../../../application/use-cases/get-me
 import { MalformedEntityError } from "../../../../application/ports/error.js";
 import { mountGetMessageHandler } from "../get-message.handler.js";
 
-const fiscalCode = FiscalCodeSchema.parse("RSSMRA80A01H501U");
+const fiscalCode = FiscalCodeSchema.parse("LVTEST00A00A197X");
 const messageId = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 
 const xUserHeaders = {

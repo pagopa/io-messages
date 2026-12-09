@@ -1,6 +1,6 @@
 import { messageStatusSchema } from "../domain/message-status.js";
 
-export const aFiscalCode = "RMLGNN97R06F158N";
+export const aFiscalCode = "LVTEST00A00A198X";
 
 export const aValidMessageStatus = messageStatusSchema.parse({
   fiscalCode: aFiscalCode,

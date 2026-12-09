@@ -106,7 +106,7 @@ export const aUserRCCList: readonly RetrievedUserRCConfiguration[] = [
   { ...anotherUserRCC, ...aCosmosResourceMetadata },
 ];
 
-const aFiscalCode = "FRLFRC74E04B157I" as FiscalCode;
+const aFiscalCode = "LVTEST00A00A199X" as FiscalCode;
 
 export const aRetrievedRCConfiguration: RetrievedRCConfiguration = {
   configurationId: "01HMRBX079WA5SGYBQP1A7FSKH" as Ulid,

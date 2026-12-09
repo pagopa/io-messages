@@ -26,7 +26,7 @@ import {
 import { MessageStatusCosmosAdapter } from "../message-status.adapter.js";
 
 const aMessageStatus: MessageStatus = {
-  fiscalCode: FiscalCodeSchema.parse("RSSMRA80A01H501U"),
+  fiscalCode: FiscalCodeSchema.parse("LVTEST00A00A197X"),
   id: "01ARZ3NDEKTSV4RRFFQ69G5FAV-0000000000000000",
   isArchived: false,
   isRead: false,

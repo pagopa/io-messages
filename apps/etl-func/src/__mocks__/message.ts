@@ -6,7 +6,7 @@ import {
   messageMetadataSchema,
 } from "../domain/message.js";
 
-export const aFiscalCode = "RMLGNN97R06F158N" as FiscalCode;
+export const aFiscalCode = "LVTEST00A00A198X" as FiscalCode;
 export const aMaskedFiscalCode = "3f5a5e37-63a0-423c-a108-94b535e03f91";
 
 export const aSimpleMessageMetadata = messageMetadataSchema.parse({

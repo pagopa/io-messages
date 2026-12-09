@@ -53,7 +53,7 @@ const aNewEmailNotification: NewNotification = {
       toAddress: "to@example.com" as EmailAddress,
     },
   },
-  fiscalCode: "FRLFRC74E04B157I" as any,
+  fiscalCode: "LVTEST00A00A199X" as any,
   id: "A_NOTIFICATION_ID" as NonEmptyString,
   kind: "INewNotification",
   messageId: aMessageId,

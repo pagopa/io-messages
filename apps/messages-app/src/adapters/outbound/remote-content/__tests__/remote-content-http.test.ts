@@ -20,7 +20,7 @@ const externalMessageID = "third-party-message-id";
 const attachmentURL =
   "delivery/notifications/received/message-id/attachments/payment/document.pdf?attachmentIdx=0";
 const attachmentContent = "%PDF-1.7 attachment content";
-const fiscalCode = FiscalCodeSchema.parse("RSSMRA80A01H501U");
+const fiscalCode = FiscalCodeSchema.parse("LVTEST00A00A197X");
 const authentication: RCAuthenticationConfig = {
   headerKeyName: "x-provider-api-key",
   key: "provider-api-key",
@@ -38,7 +38,7 @@ const lollipopHeaders: LollipopHeaders = {
   "x-pagopa-lollipop-original-url":
     "https://api.io.pagopa.it/api/v1/messages/message-id",
   "x-pagopa-lollipop-public-key": "a-public-key",
-  "x-pagopa-lollipop-user-id": FiscalCodeSchema.parse("RMLGNN97R06F158N"),
+  "x-pagopa-lollipop-user-id": FiscalCodeSchema.parse("LVTEST00A00A198X"),
 };
 
 const validResponse = {

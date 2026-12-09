@@ -20,8 +20,8 @@ import { RemoteContentMessageBadGatewayError } from "../../ports/remote-content-
 import { makeGetRemoteContentMessageUseCase } from "../get-remote-content-message.use-case.js";
 
 const messageId = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
-const fiscalCode = FiscalCodeSchema.parse("RSSMRA80A01H501U");
-const remoteFiscalCode = remoteFiscalCodeSchema.parse("RSSMRA80A01H501U");
+const fiscalCode = FiscalCodeSchema.parse("LVTEST00A00A197X");
+const remoteFiscalCode = remoteFiscalCodeSchema.parse("LVTEST00A00A197X");
 const serviceId = "01JHYBR5JZCS6K0DT7M1EV8N2F";
 const pnServiceId = "pn-service-id";
 const standardConfigurationId = "01HAQ4HYBR5JZCS6K0DT7M1EV8";

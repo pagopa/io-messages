@@ -21,7 +21,7 @@ import { MessageMetadata } from "../../../../application/ports/message-metadata.
 import { CryptoAdapter } from "../../crypto/crypto.adapter.js";
 import { MessageMetadataCosmosAdapter } from "../message-metadata.adapter.js";
 
-const aFiscalCode = FiscalCodeSchema.parse("RSSMRA85M01H501Z");
+const aFiscalCode = FiscalCodeSchema.parse("LVTEST00A00A197X");
 
 const aMessageMetadata: MessageMetadata = {
   createdAt: "2023-01-01T00:00:00.000Z",
