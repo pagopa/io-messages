@@ -24,7 +24,7 @@ import { RetrievedMessageStatusWithFiscalCode } from "../utils/message_status";
 
 export const now = new Date();
 
-export const aFiscalCode = "FRLFRC74E04B157I" as FiscalCode;
+export const aFiscalCode = "LVTEST00A00A199X" as FiscalCode;
 export const aMessageId = "A_MESSAGE_ID" as NonEmptyString;
 
 export const cosmosMetadata = {

@@ -14,7 +14,7 @@ import type { GetMessagesByUserUseCase } from "../../../../application/use-cases
 
 import { mountGetMessagesByUserHandler } from "../get-user-messages.handler.js";
 
-const fiscalCode = FiscalCodeSchema.parse("RSSMRA80A01H501U");
+const fiscalCode = FiscalCodeSchema.parse("LVTEST00A00A197X");
 
 const xUserHeaders = {
   "x-user": Buffer.from(

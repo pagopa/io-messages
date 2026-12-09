@@ -92,7 +92,7 @@ describe("GetMessageHandler", () => {
     vi.clearAllMocks();
   });
 
-  const aFiscalCode = "FRLFRC74E04B157I" as FiscalCode;
+  const aFiscalCode = "LVTEST00A00A199X" as FiscalCode;
   const anOrganizationFiscalCode = "01234567890" as OrganizationFiscalCode;
   const anEmail = "test@example.com" as EmailString;
 

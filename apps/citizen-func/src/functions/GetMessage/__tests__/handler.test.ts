@@ -49,7 +49,7 @@ import * as msgUtil from "../../../utils/messages";
 import { RedisClientFactory } from "../../../utils/redis";
 import { GetMessageHandler } from "../handler";
 
-const aFiscalCode = "FRLFRC74E04B157I" as FiscalCode;
+const aFiscalCode = "LVTEST00A00A199X" as FiscalCode;
 const aDate = new Date();
 
 const aNewMessageWithoutContent: NewMessageWithoutContent = {

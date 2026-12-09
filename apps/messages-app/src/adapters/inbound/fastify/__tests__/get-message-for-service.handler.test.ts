@@ -20,7 +20,7 @@ import { MalformedEntityError } from "../../../../application/ports/error.js";
 import { makeGetMessageForServiceUseCase } from "../../../../application/use-cases/get-message-for-service.use-case.js";
 import { mountGetMessageForServiceHandler } from "../get-message-for-service.handler.js";
 
-const fiscalCode = "RSSMRA80A01H501U";
+const fiscalCode = "LVTEST00A00A197X";
 const messageId = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 const validHeaders = {
   "x-forwarded-for": "192.0.2.10",

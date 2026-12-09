@@ -33,7 +33,7 @@ import * as TE from "fp-ts/lib/TaskEither";
 import { getNotifyClient } from "../client";
 import { getWebhookNotificationHandler, sendToWebhook } from "../handler";
 
-const aFiscalCode = "FRLFRC74E04B157I" as FiscalCode;
+const aFiscalCode = "LVTEST00A00A199X" as FiscalCode;
 
 const aMessageId = "A_MESSAGE_ID" as NonEmptyString;
 

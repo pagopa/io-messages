@@ -20,9 +20,9 @@ import type { SendNotificationPreconditionRepository } from "../../../../applica
 import { RemoteContentServiceUnavailableError } from "../../../../application/ports/remote-content-message-attachment.js";
 import { RemoteContentProxyAdapter } from "../remote-content-proxy.adapter.js";
 
-const fiscalCode = FiscalCodeSchema.parse("RSSMRA80A01H501U");
-const otherFiscalCode = FiscalCodeSchema.parse("RMLGNN97R06F158N");
-const testUserFiscalCode = fiscalCodeSchema.parse("RSSMRA80A01H501U");
+const fiscalCode = FiscalCodeSchema.parse("LVTEST00A00A197X");
+const otherFiscalCode = FiscalCodeSchema.parse("LVTEST00A00A198X");
+const testUserFiscalCode = fiscalCodeSchema.parse("LVTEST00A00A197X");
 const pnServiceId = "send-service-id";
 const iun = "ABCD-EFGH-IJKL-123456-Z-7";
 const prodEnvironment = {

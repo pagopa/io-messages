@@ -25,7 +25,7 @@ import { thumbprintSchema } from "io-messages-common/adapters/lollipop/definitio
 import { Mock, vi } from "vitest";
 
 export const aFiscalCode =
-  sendHeadersSchema.shape["x-pagopa-cx-taxid"].parse("RMLGNN97R06F158N");
+  sendHeadersSchema.shape["x-pagopa-cx-taxid"].parse("LVTEST00A00A198X");
 
 export const aCheckQrMandateResponse = checkQrMandateResponseSchema.parse({
   iun: "ABCD-EFGH-IJKL-123456-M-7",
@@ -138,7 +138,7 @@ export const aThirdPartyMessage = thirdPartyMessageSchema.parse({
           noticeCode: "302000100000019421",
         },
         recipientType: "PF",
-        taxId: "RSSMRA85M01H501U",
+        taxId: "LVTEST00A00A200X",
       },
     ],
     senderDenomination: "Comune di Esempio",

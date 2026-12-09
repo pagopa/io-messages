@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MalformedEntityError } from "../../../../application/ports/error.js";
 import { ServicePreferencesCosmosAdapter } from "../service-preferences.adapter.js";
 
-const fiscalCode = FiscalCodeSchema.parse("RSSMRA80A01H501U");
+const fiscalCode = FiscalCodeSchema.parse("LVTEST00A00A197X");
 const preference = {
   accessReadMessageStatus: "ALLOW",
   fiscalCode,

@@ -7,7 +7,7 @@ import { RcConfigurationResponseSchema } from "../remote-content.js";
 const aResponse = {
   configuration_id: "01JAQ4HYBR5JZCS6K0DT7M1EV8",
   description: "a description",
-  disable_lollipop_for: ["SPNDNL80R13C555X"],
+  disable_lollipop_for: ["LVTEST00A00A196X"],
   has_precondition: "ALWAYS",
   is_lollipop_enabled: false,
   name: "a name",
@@ -23,7 +23,7 @@ describe("remote content contracts", () => {
   });
 
   it("uses the canonical fiscal-code rules in RC configurations", () => {
-    const fiscalCode = "spndnl80r13c555x";
+    const fiscalCode = "lvtest00a00a196x";
     const environment = {
       baseUrl: "https://remote-content.example",
       detailsAuthentication: {

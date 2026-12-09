@@ -8,7 +8,7 @@ const fiscalCodeWithBirthDate = (
   year: string,
   month: string,
   day: string,
-): string => `RSSMRA${year}${month}${day}H501U`;
+): string => `LVTEST${year}${month}${day}A197X`;
 
 describe("canSendToAge", () => {
   it.each([
@@ -81,7 +81,7 @@ describe("canSendToAge", () => {
   it.each([
     [fiscalCodeWithBirthDate("08", "B", "30"), "INELIGIBLE"],
     [fiscalCodeWithBirthDate("08", "Z", "01"), "INELIGIBLE"],
-    ["RSSMRA08A01H501", "INELIGIBLE"],
+    ["LVTEST08A01A197", "INELIGIBLE"],
   ])(
     "rejects a fiscal code with an invalid birth date",
     (fiscalCode, expectedKind) => {

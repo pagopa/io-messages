@@ -13,7 +13,7 @@ import { ServicesCmsRepository } from "../../ports/services-cms.js";
 import { makeGetMessageUseCase } from "../get-message.use-case.js";
 
 const messageId = "01JAQ4HYBR5JZCS6K0DT7M1EV8";
-const fiscalCode = FiscalCodeSchema.parse("RSSMRA80A01H501U");
+const fiscalCode = FiscalCodeSchema.parse("LVTEST00A00A197X");
 const serviceId = "01JHYBR5JZCS6K0DT7M1EV8N2F";
 
 const metadataRepository = {

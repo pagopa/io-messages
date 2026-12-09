@@ -8,7 +8,7 @@ describe("toRcConfigurationResponse", () => {
     const configuration = rcConfigurationSchema.parse({
       configurationId: "01JAQ4HYBR5JZCS6K0DT7M1EV8",
       description: "a description",
-      disableLollipopFor: ["SPNDNL80R13C555X"],
+      disableLollipopFor: ["LVTEST00A00A196X"],
       hasPrecondition: "ALWAYS",
       id: "an-internal-id",
       isLollipopEnabled: true,
@@ -33,7 +33,7 @@ describe("toRcConfigurationResponse", () => {
           key: "test-secret",
           type: "API_KEY",
         },
-        testUsers: ["SPNDNL80R13C555X"],
+        testUsers: ["LVTEST00A00A196X"],
       },
       userId: "a-user-id",
     });
@@ -41,7 +41,7 @@ describe("toRcConfigurationResponse", () => {
     expect(toRcConfigurationResponse(configuration)).toEqual({
       configuration_id: "01JAQ4HYBR5JZCS6K0DT7M1EV8",
       description: "a description",
-      disable_lollipop_for: ["SPNDNL80R13C555X"],
+      disable_lollipop_for: ["LVTEST00A00A196X"],
       has_precondition: "ALWAYS",
       is_lollipop_enabled: true,
       name: "a name",
@@ -60,7 +60,7 @@ describe("toRcConfigurationResponse", () => {
           key: "test-secret",
           type: "API_KEY",
         },
-        test_users: ["SPNDNL80R13C555X"],
+        test_users: ["LVTEST00A00A196X"],
       },
       user_id: "a-user-id",
     });

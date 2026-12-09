@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { CreateOrUpdateInstallationUseCase } from "../../../domain/use-cases/create-or-update-installation";
 import { getCreateOrUpdateInstallationHandler } from "../create-or-update-installation";
 
-const fiscalCode = "RSSMRA80A01H501U";
+const fiscalCode = "LVTEST00A00A197X";
 const validUserHeader = Buffer.from(
   JSON.stringify({ fiscal_code: fiscalCode }),
 ).toString("base64");
