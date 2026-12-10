@@ -29,7 +29,8 @@ Container(itn_apim, "io-p-itn-apim", "APIM", "")
 
 
 System_Boundary(eventhub_boundary, "Azure Event Hub") {
-    ContainerQueue(upsert_message_topic, "upsertedMessageTopic", "Event Hub Topic", "upserted message events")
+    ContainerQueue(create_message_topic, "createdMessageTopic", "Event Hub Topic", "created message events")
+    ContainerQueue(update_message_topic, "updatedMessageTopic", "Event Hub Topic", "updated message events")
     ContainerQueue(read_message_topic, "readMessageTopic", "Event Hub Topic", "read message events")
     ContainerQueue(archived_message_topic, "archivedMessageTopic", "Event Hub Topic", "archived message events")
 }
@@ -37,6 +38,8 @@ System_Boundary(eventhub_boundary, "Azure Event Hub") {
 System_Boundary(cosmos_boundary, "io-p-webhook-cosno-01 (Azure Cosmos DB)") {
     ContainerDb(webhook_db, "webhook", "Cosmos DB Container", "Webhook configuration data")
     ContainerDb(webhook_events_archive_db, "webhook-events-archive", "Cosmos DB Container", "Archived webhook event data")
+    ContainerDb(profile_db, "profile", "Cosmos DB Container", "Profile data")
+    ContainerDb(service_preference_db, "service_preference", "Cosmos DB Container", "Service preference data")
 }
 
 System_Boundary(storage_boundary, "iopitncomst01 (Azure Storage Account)") {
@@ -51,6 +54,7 @@ System_Boundary(new_storage_boundary, "newStorageAccount (Azure Storage Account)
 
 System_Boundary(new_redis, "newRedis (Azure Redis Cache)") {
     ContainerDb(webhook_cache, "WebhookCache", "Azure Redis Cache", "Cache for webhook configuration data")
+    ContainerDb(preferences_cache, "PreferencesCache", "Azure Redis Cache", "Cache for profile and service preference data")
 }
 
 
@@ -58,8 +62,8 @@ Rel(ente, itn_apim, "Create\nmessage\nrequest")
 Rel(itn_apim, create_message, "Create\nmessage\nrequest")
 Rel_R(create_message, process_message_queue, "Enqueue for processing")
 Rel_R(process_message_queue, process_message, "Trigger processing")
-Rel(create_message, upsert_message_topic, "Publish event")
-Rel(process_message, upsert_message_topic, "Publish event")
+Rel(create_message, create_message_topic, "Publish event")
+Rel(process_message, update_message_topic, "Publish event")
 Rel(upsert_message, read_message_topic, "Publish event")
 Rel(upsert_message, archived_message_topic, "Publish event")
 
@@ -67,11 +71,15 @@ Rel(io_app, platform_apim, "Update\nmessage\nstatus")
 Rel(platform_apim, upsert_message, "Update\nmessage\nstatus")
 
 
-Rel(message_event_consumer, upsert_message_topic, "Subscribe and consume")
+Rel(message_event_consumer, update_message_topic, "Subscribe and consume")
 Rel(message_event_consumer, read_message_topic, "Subscribe and consume")
 Rel(message_event_consumer, archived_message_topic, "Subscribe and consume")
 Rel(message_event_consumer, new_message_event_queue, "Enqueue for processing")
 Rel(message_event_consumer, webhook_cache, "Get webhook config")
+Rel(webhook_cache, webhook_db, "Fallback on cache miss: query webhook config")
+Rel(message_event_consumer, preferences_cache, "Get profile & preferences")
+Rel(preferences_cache, profile_db, "Fallback on cache miss: read profile")
+Rel(preferences_cache, service_preference_db, "Fallback on cache miss: read service preferences")
 
 Rel(new_message_event_queue, message_event_function, "Queue trigger")
 Rel(message_event_function, webhook_db, "Query webhook config")
@@ -86,20 +94,19 @@ Rel(webhook_data_failover, webhook_events_archive_db, "Archive retry events")
 
 Rel(new_message_event_poison_queue, message_event_function, "Handle poison messages")
 
-' Layout: messages-app, services-func and iopitncomst01 stacked in the left column
-' (with LAYOUT_LEFT_RIGHT, Lay_R stacks vertically and Lay_D goes left to right)
+' Keep each event producer close to its published topic.
 Lay_D(ente, create_message)
 Lay_D(io_app, upsert_message)
 Lay_R(ente, io_app)
-Lay_R(message_event_consumer, upsert_message)
-Lay_R(upsert_message, create_message)
 Lay_R(create_message, process_message)
-Lay_R(process_message, process_message_queue)
+Lay_R(process_message, upsert_message)
+Lay_D(create_message, create_message_topic)
+Lay_D(process_message, update_message_topic)
+Lay_D(upsert_message, read_message_topic)
+Lay_R(read_message_topic, archived_message_topic)
 
-Lay_D(create_message, upsert_message_topic)
-Lay_D(process_message, upsert_message_topic)
-Lay_D(process_message_queue, upsert_message_topic)
-Lay_D(upsert_message_topic, new_message_event_queue)
+' Keep the processing queue and downstream function together.
+Lay_R(process_message, process_message_queue)
 Lay_D(new_message_event_queue, message_event_function)
 Lay_D(message_event_function, webhook_db)
 
