@@ -71,6 +71,7 @@ Rel(io_app, platform_apim, "Update\nmessage\nstatus")
 Rel(platform_apim, upsert_message, "Update\nmessage\nstatus")
 
 
+Rel(message_event_consumer, create_message_topic, "Subscribe and consume")
 Rel(message_event_consumer, update_message_topic, "Subscribe and consume")
 Rel(message_event_consumer, read_message_topic, "Subscribe and consume")
 Rel(message_event_consumer, archived_message_topic, "Subscribe and consume")
