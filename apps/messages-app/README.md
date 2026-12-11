@@ -1,10 +1,8 @@
 # Demo: Message Domain Events with Kafka
 
 This local proof of concept (POC) adds Kafka to the asynchronous message flow
-without replacing Azure Functions or their work queues. It covers **phases
-1–3** of this branch: message creation, processing, and notification
-handoff through domain events. `message-read` and `message-archived` are not
-implemented yet.
+without replacing Azure Functions or their work queues. It covers message
+creation, processing, notification handoff, and read and archive events.
 
 ## 1. Context: Original Flow and Problem
 
@@ -33,7 +31,7 @@ system can read the same topic in an **independent consumer group** without
 changing the producer. Azure queues still trigger the Functions and preserve
 the existing retry and poison queue behavior.
 
-## 2. POC Architecture: Phases 1–3
+## 2. POC Architecture
 
 ```mermaid
 flowchart LR
@@ -68,6 +66,11 @@ flowchart LR
    the original payload to the queue. It commits the offset after enqueueing.
    For `REJECTED`, `FAILED`, and phase 2 v1 records, it commits without
    enqueueing anything.
+4. **Read and archive events:** once `UpdateMessageStatus` saves a transition
+   from `false` to `true`, it publishes to `message-read`, `message-archived`,
+   or both. Each event carries only `messageId` and `schemaVersion`. Repeated
+   updates, transitions to `false`, and failed saves emit no corresponding
+   events. These topics have no application consumers or Azure queues.
 
 **This is a local demo, not a production configuration.** Production and
 local runs without Kafka keep the direct Azure Queue flow. There is no audit
@@ -92,11 +95,24 @@ docker compose logs azurite-setup cosmos-setup
 pnpm build
 ```
 
-Wait for both setup jobs to finish. If the emulators are already running,
-reuse them: you only need the Kafka UI on port `8002`. If the broker was
-started before the topics were added, it needs a restart to load the new
-configuration. **Restarting clears the emulator's Kafka records.** Do not
-restart it between tests.
+Wait for both setup jobs to finish. On this branch, Compose loads
+`eventhubs-emulator-poc.json` by default, with no root `.env` required. This
+file replaces the legacy ETL topics `messages` and `message-status` with
+`message-read` and `message-archived` to stay within the emulator's 10-topic
+limit.
+
+To switch an already running stack to the POC configuration, recreate only
+the broker with the command below. **Recreating the broker clears its Kafka
+records.** Kafka UI stays on port `8002`; do not recreate the broker between
+tests.
+
+```bash
+docker compose up -d --no-deps eventhubs
+```
+
+For legacy ETL tests, select the unchanged `eventhubs-emulator.json` with
+`EVENTHUBS_EMULATOR_CONFIG=./eventhubs-emulator.json` on your Compose `up`
+commands. Switching configurations recreates the same broker.
 
 ### Configure and Start the Applications
 
@@ -171,6 +187,18 @@ pnpm --filter services-func start
    exhausted all five Azure attempts. `OnFailedProcessMessage` then
    published `FAILED` without creating a notification.
 
+To test status events, open
+[UpsertMessageStatus.bru](../../bruno/messages-app/UpsertMessageStatus.bru).
+Replace the URL's message ID with the ID from the creation step and use an
+`x-user` fixture that matches the recipient. Start with unread, unarchived
+messages: send `{"change_type":"reading","is_read":true}` for read,
+`{"change_type":"archiving","is_archived":true}` for archive, and use a
+fresh message with
+`{"change_type":"bulk","is_read":true,"is_archived":true}` to verify both
+events in one request. Find the IDs in [message-read](http://localhost:8002/ui/clusters/local/topics/message-read/messages)
+and [message-archived](http://localhost:8002/ui/clusters/local/topics/message-archived/messages).
+Repeat a request and verify that no new event appears for unchanged flags.
+
 ## 4. From Course to Practice
 
 I built this POC after taking
@@ -181,9 +209,9 @@ and consumers.
 
 | Course concept                        | How the demo applies it                                                                                                                                                                 |
 | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Topics and partitions                 | `message-created` and `message-processed` represent distinct domain events. Each topic has two partitions in the emulator.                                                              |
+| Topics and partitions                 | The four message domain events use separate topics, each with two partitions in the emulator.                                                                                           |
 | Keys and ordering                     | Producers use `messageId` as the key. Ordering is per partition, not global or guaranteed across topics.                                                                                |
-| Producers and acknowledgments         | Both producers use `acks: -1`. This controls Kafka acknowledgments; it does not make writes across Cosmos, Azurite, and Kafka atomic.                                                   |
+| Producers and acknowledgments         | Publishers use `acks: -1`. This controls Kafka acknowledgments; it does not make writes across Cosmos, Azurite, and Kafka atomic.                                                       |
 | Consumer groups                       | Each bridge has its own group. Another system could read the same topic in a separate group without taking events away from the bridge. The demo does not add that extra consumer.      |
 | Offsets, manual commits, and replay   | The bridges commit the next offset after writing to Azure Queue or deciding that a record should be skipped. Consuming a record does not remove it from the topic.                      |
 | Duplicates and at-least-once delivery | The Kafka-to-Azure Queue handoff can deliver a duplicate if enqueueing succeeds but committing the offset fails. This is not an end-to-end delivery guarantee or exactly-once delivery. |

@@ -1,3 +1,5 @@
+import type { Logger } from "@pagopa/hexagonal-core/domain/ports";
+
 import {
   ConflictError,
   FiscalCode,
@@ -8,6 +10,11 @@ import {
   UseCase,
 } from "@pagopa/hexagonal-core";
 import { err, ok } from "neverthrow";
+
+import type {
+  MessageStatusEvent,
+  MessageStatusEventPublisher,
+} from "../ports/message-status-event.js";
 
 import {
   MessageStatus,
@@ -39,6 +46,10 @@ export type UpdateMessageStatusUseCase = UseCase<
 export const makeUpdateMessageStatusUseCase =
   (
     messageStatusRepository: MessageStatusRepository,
+    events?: {
+      logger: Pick<Logger, "trackEvent">;
+      publisher: MessageStatusEventPublisher;
+    },
   ): UpdateMessageStatusUseCase =>
   async ({ fiscalCode, isArchived, isRead, messageId }) => {
     const latestStatusResult =
@@ -84,5 +95,27 @@ export const makeUpdateMessageStatusUseCase =
       );
     }
 
-    return ok(createResult.value);
+    const savedStatus = createResult.value;
+    if (events) {
+      const publish = async (type: MessageStatusEvent["type"]) => {
+        const result = await events.publisher.publish({ messageId, type });
+        if (result.isErr()) {
+          events.logger.trackEvent({
+            name: "UpdateMessageStatusUseCase.publishStatusEvent.failed",
+            properties: { error: result.error.message, messageId, type },
+          });
+        }
+      };
+
+      await Promise.all([
+        !latestStatus.isRead && savedStatus.isRead
+          ? publish("message-read")
+          : undefined,
+        !latestStatus.isArchived && savedStatus.isArchived
+          ? publish("message-archived")
+          : undefined,
+      ]);
+    }
+
+    return ok(savedStatus);
   };

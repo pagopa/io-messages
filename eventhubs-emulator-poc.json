@@ -1,0 +1,68 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Azure/azure-event-hubs-emulator-installer/refs/heads/main/EventHub-Emulator/Schema/Config-schema.json",
+  "UserConfig": {
+    "NamespaceConfig": [
+      {
+        "Type": "EventHub",
+        "Name": "emulatorNs1",
+        "Entities": [
+          {
+            "Name": "message-created",
+            "PartitionCount": 2,
+            "ConsumerGroups": [{ "Name": "messages-app-message-created-queue" }]
+          },
+          {
+            "Name": "message-processed",
+            "PartitionCount": 2,
+            "ConsumerGroups": [
+              { "Name": "messages-app-message-processed-queue" }
+            ]
+          },
+          {
+            "Name": "message-read",
+            "PartitionCount": 2,
+            "ConsumerGroups": [{ "Name": "Default" }]
+          },
+          {
+            "Name": "message-archived",
+            "PartitionCount": 2,
+            "ConsumerGroups": [{ "Name": "Default" }]
+          },
+          {
+            "Name": "reminder-messages",
+            "PartitionCount": 2,
+            "ConsumerGroups": [{ "Name": "reminder-message" }]
+          },
+          {
+            "Name": "reminder-message-status",
+            "PartitionCount": 2,
+            "ConsumerGroups": [{ "Name": "message-status-reminder" }]
+          },
+          {
+            "Name": "message-reminder-send",
+            "PartitionCount": 2,
+            "ConsumerGroups": [{ "Name": "reminder-message-send" }]
+          },
+          {
+            "Name": "payment-updates",
+            "PartitionCount": 2,
+            "ConsumerGroups": [{ "Name": "payment-updates-shared" }]
+          },
+          {
+            "Name": "messages-payments",
+            "PartitionCount": 2,
+            "ConsumerGroups": [{ "Name": "consumer-message" }]
+          },
+          {
+            "Name": "nodo-dei-pagamenti-biz-evt",
+            "PartitionCount": 2,
+            "ConsumerGroups": [{ "Name": "consumer-Payment" }]
+          }
+        ]
+      }
+    ],
+    "LoggingConfig": {
+      "Type": "Console"
+    }
+  }
+}

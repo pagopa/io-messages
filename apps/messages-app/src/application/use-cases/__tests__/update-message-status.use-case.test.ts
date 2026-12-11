@@ -37,6 +37,80 @@ const makeRepository = (): MessageStatusRepository => ({
   getLatestMessagesStatusByIds: vi.fn().mockResolvedValue(ok([latestStatus])),
 });
 
+describe("message status events", () => {
+  it.each([
+    [{ isRead: true }, ["message-read"]],
+    [{ isArchived: true }, ["message-archived"]],
+    [{ isArchived: true, isRead: true }, ["message-read", "message-archived"]],
+  ] as const)("publishes only new transitions for %o", async (flags, types) => {
+    const repository = makeRepository();
+    vi.mocked(repository.getLatestMessageStatusById).mockResolvedValue(
+      ok({ ...latestStatus, isArchived: false }),
+    );
+    vi.mocked(repository.createMessageStatus).mockImplementation(
+      async (status) => ok(status),
+    );
+    const publish = vi.fn().mockResolvedValue(ok(undefined));
+    const useCase = makeUpdateMessageStatusUseCase(repository, {
+      logger: { trackEvent: vi.fn() },
+      publisher: { publish },
+    });
+
+    const result = await useCase({ ...flags, fiscalCode, messageId });
+
+    expect(repository.createMessageStatus).toHaveBeenCalledBefore(publish);
+    expect(publish.mock.calls).toEqual(
+      types.map((type) => [{ messageId, type }]),
+    );
+
+    publish.mockClear();
+    vi.mocked(repository.getLatestMessageStatusById).mockResolvedValue(
+      ok(result._unsafeUnwrap()),
+    );
+    await useCase({ ...flags, fiscalCode, messageId });
+    await useCase({ fiscalCode, isArchived: false, isRead: false, messageId });
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it("logs a failed publication without failing the saved update or skipping the other event", async () => {
+    const repository = makeRepository();
+    vi.mocked(repository.getLatestMessageStatusById).mockResolvedValue(
+      ok({ ...latestStatus, isArchived: false }),
+    );
+    vi.mocked(repository.createMessageStatus).mockImplementation(
+      async (status) => ok(status),
+    );
+    const publish = vi.fn().mockResolvedValue(ok(undefined));
+    publish.mockResolvedValueOnce(err(new GenericError("Kafka unavailable")));
+    const trackEvent = vi.fn();
+    const useCase = makeUpdateMessageStatusUseCase(repository, {
+      logger: { trackEvent },
+      publisher: { publish },
+    });
+
+    const result = await useCase({
+      fiscalCode,
+      isArchived: true,
+      isRead: true,
+      messageId,
+    });
+
+    expect(result.isOk()).toBe(true);
+    expect(publish).toHaveBeenCalledWith({
+      messageId,
+      type: "message-archived",
+    });
+    expect(trackEvent).toHaveBeenCalledWith({
+      name: "UpdateMessageStatusUseCase.publishStatusEvent.failed",
+      properties: {
+        error: expect.stringContaining("Kafka unavailable"),
+        messageId,
+        type: "message-read",
+      },
+    });
+  });
+});
+
 describe("makeUpdateMessageStatusUseCase", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -160,15 +234,21 @@ describe("makeUpdateMessageStatusUseCase", () => {
     async (error, kind) => {
       const repository = makeRepository();
       vi.mocked(repository.createMessageStatus).mockResolvedValue(err(error));
-      const useCase = makeUpdateMessageStatusUseCase(repository);
+      const publish = vi.fn();
+      const useCase = makeUpdateMessageStatusUseCase(repository, {
+        logger: { trackEvent: vi.fn() },
+        publisher: { publish },
+      });
 
       const result = await useCase({
         fiscalCode,
         isArchived: false,
+        isRead: true,
         messageId,
       });
 
       expect(result._unsafeUnwrapErr()).toBeInstanceOf(kind);
+      expect(publish).not.toHaveBeenCalled();
     },
   );
 

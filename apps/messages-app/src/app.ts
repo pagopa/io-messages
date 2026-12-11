@@ -34,6 +34,7 @@ import { MessageCreatedEventQueueAdapter } from "./adapters/outbound/message/mes
 import { MessageCreatedEventKafkaAdapter } from "./adapters/outbound/message/message-created-kafka.adapter.js";
 import { MessageMetadataCosmosAdapter } from "./adapters/outbound/message/message-metadata.adapter.js";
 import { MessageStatusCosmosAdapter } from "./adapters/outbound/message/message-status.adapter.js";
+import { MessageStatusEventKafkaAdapter } from "./adapters/outbound/message/message-status-kafka.adapter.js";
 import { makeProcessedMessageQueueForwarder } from "./adapters/outbound/message/processed-message-queue.adapter.js";
 import { BlobProcessingMessagePayloadStore } from "./adapters/outbound/message/processing-message.adapter.js";
 import { PackageJsonAppInfoReader } from "./adapters/outbound/package-json/package-json-app-info-reader.js";
@@ -86,7 +87,7 @@ const makeTelemetryClient = (
     }),
 });
 
-const makeMessageCreatedEventPublisher = (
+const makeMessageEventPublishers = (
   config: AppConfig,
   server: FastifyInstance,
   queueClient: QueueClient,
@@ -97,7 +98,10 @@ const makeMessageCreatedEventPublisher = (
     config.NODE_ENV !== "development" ||
     config.LOCAL_KAFKA_BROKER === undefined
   ) {
-    return queuePublisher;
+    return {
+      messageCreatedEventPublisher: queuePublisher,
+      messageStatusEventPublisher: undefined,
+    };
   }
 
   const topic = "message-created";
@@ -161,7 +165,13 @@ const makeMessageCreatedEventPublisher = (
     ]);
   });
 
-  return new MessageCreatedEventKafkaAdapter(producer, topic);
+  return {
+    messageCreatedEventPublisher: new MessageCreatedEventKafkaAdapter(
+      producer,
+      topic,
+    ),
+    messageStatusEventPublisher: new MessageStatusEventKafkaAdapter(producer),
+  };
 };
 
 const makeAppDependencies = (config: AppConfig, server: FastifyInstance) => {
@@ -249,7 +259,7 @@ const makeAppDependencies = (config: AppConfig, server: FastifyInstance) => {
           aadCredentials,
         );
 
-  const messageCreatedEventPublisher = makeMessageCreatedEventPublisher(
+  const messageEventPublishers = makeMessageEventPublishers(
     config,
     server,
     messageCreatedQueueClient,
@@ -295,7 +305,7 @@ const makeAppDependencies = (config: AppConfig, server: FastifyInstance) => {
     commonStorageAccountClient,
     logger,
     messageContentBlobAdapter,
-    messageCreatedEventPublisher,
+    ...messageEventPublishers,
     messageMetadataCosmosAdapter,
     messageStatusCosmosAdapter,
     pagoPAEcommerceAdapter,
@@ -322,6 +332,7 @@ export const createApp = (config: AppConfig): { server: FastifyInstance } => {
     messageCreatedEventPublisher,
     messageMetadataCosmosAdapter,
     messageStatusCosmosAdapter,
+    messageStatusEventPublisher,
     pagoPAEcommerceAdapter,
     processingMessagePayloadStore,
     remoteContentConfigurationRepository,
@@ -410,7 +421,12 @@ export const createApp = (config: AppConfig): { server: FastifyInstance } => {
   );
   mountUpsertMessageStatusHandler(
     server,
-    makeUpdateMessageStatusUseCase(messageStatusCosmosAdapter),
+    makeUpdateMessageStatusUseCase(
+      messageStatusCosmosAdapter,
+      messageStatusEventPublisher
+        ? { logger, publisher: messageStatusEventPublisher }
+        : undefined,
+    ),
   );
   mountGetRemoteContentMessagePreconditionHandler(
     server,

@@ -184,7 +184,7 @@ services:
       - "9092:9092"
       - "9093:9093"
     volumes:
-      - "./eventhubs-emulator.json:/Eventhubs_Emulator/ConfigFiles/Config.json"
+      - "${EVENTHUBS_EMULATOR_CONFIG:-./eventhubs-emulator-poc.json}:/Eventhubs_Emulator/ConfigFiles/Config.json"
     environment:
       BLOB_SERVER: azurite
       METADATA_SERVER: azurite
