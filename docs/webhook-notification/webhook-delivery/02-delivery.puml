@@ -1,0 +1,217 @@
+@startuml
+
+title "Webhook Delivery"
+
+!pragma teoz true
+
+box "Azure Storage Account (newStorageAccount)" #LightYellow
+  queue "newMessageEventQueue" as message_queue
+  queue "messageEventQueuePoison" as poison_queue
+end box
+
+box "messages-func (Azure Functions)" #LightGreen
+  participant "MessageEventFunction" as message_func
+end box
+
+box "Azure Cosmos DB" #LightBlue
+  database "webhook" as webhook_db
+  database "webhook-events-archive" as archive_db
+end box
+
+box "Azure Cache for Redis"
+  database "WebhookCache" as webhook_cache
+end box
+
+box "Ente's Webhook Infrastructure"
+  participant "Webhook Receiver" as receiver
+end box
+
+note right of message_queue
+  **Queue trigger:**
+  Event queued from Message Event Consumer
+end note
+
+message_queue -> message_func : Queue trigger with event
+activate message_func
+activate message_queue
+
+note right of message_func
+  **Triggered when:**
+  - New event in newMessageEventQueue
+  **Initial state:**
+  - callbackUrl may or may not be available in the newMessageEvent
+end note
+
+alt callbackUrl not provided in event (cache miss during capture)
+  
+  message_func -> webhook_cache : Get webhook config by serviceId
+  activate webhook_cache
+  
+  alt Cache hit
+    webhook_cache -[#green]> message_func : Webhook config
+    deactivate webhook_cache
+    
+  else Cache miss
+    webhook_cache -[#red]> message_func : Miss
+    deactivate webhook_cache
+    
+    message_func -> webhook_db : Query webhook config by serviceId
+    activate webhook_db
+    
+    alt Webhook found
+      webhook_db -[#green]> message_func : Webhook config\n(callbackUrl, secret)
+      deactivate webhook_db
+      
+      note right of message_func
+        Update cache for future requests
+      end note
+      
+      message_func -> webhook_cache : Store webhook config
+      
+    else Webhook not found (404)
+      webhook_db -[#red]> message_func : 404 Not found
+      deactivate webhook_db
+      
+      note right of message_func
+        **Webhook deleted after event capture**
+        
+        Cache "not found" marker to avoid 
+        future DB queries for this serviceId
+      end note
+      
+      message_func -> webhook_cache : Store "not found" marker in cache
+
+      message_func -[#green]> message_queue : Success (skipped)
+    end
+  end
+  
+else callbackUrl provided in event
+  note right of message_func
+    callbackUrl was cached during capture
+    Proceed directly to delivery
+  end note
+end
+
+note right of message_func
+  **Build and execute HTTP request**
+end note
+
+message_func -> message_func : Generate HMAC-SHA256 signature\nwith webhook secret
+
+message_func -> receiver : POST {callbackUrl}
+activate receiver
+
+alt 410 Gone (Webhook deregistration signal)
+  receiver -[#orange]> message_func : 410 Gone
+  deactivate receiver
+  
+  message_func -> webhook_db : Delete webhook configuration
+  activate webhook_db
+  webhook_db -[#green]> message_func : Deleted
+  deactivate webhook_db
+  
+  deactivate message_func
+  
+else 204 No Content (Success)
+  receiver -[#green]> message_func : 204 No Content
+  deactivate receiver
+  
+  note right of message_func
+    **Delivery accepted**
+    Event successfully delivered
+  end note
+  
+  message_func -> archive_db : Archive webhook event delivery
+  activate archive_db
+  archive_db -[#green]> message_func : Event archived
+  deactivate archive_db
+  
+  deactivate message_func
+  
+else Timeout or any other error (not 204/410)
+  receiver -[#red]x message_func : Error/Timeout
+  deactivate receiver
+  
+  note right of message_func
+    **Delivery failed:**
+    - Timeout
+    - Network error
+    - HTTP error (4xx/5xx)
+    - etc.
+    
+    Save attempt status and move to poison queue
+    for retry handling with exponential backoff
+  end note
+  
+  message_func -> archive_db : Save delivery attempt status
+  activate archive_db
+  archive_db -[#orange]> message_func : Status saved
+  deactivate archive_db
+  
+  message_func -> poison_queue : Move event to messageEventQueuePoison
+  activate poison_queue
+  poison_queue -[#orange]> message_func : Event queued for retry
+  deactivate poison_queue
+  note right of message_func
+    **Retry Loop (from poison queue)**
+    MessageEventFunction retriggered for retry attempts
+    with exponential backoff between attempts
+  end note
+  
+  loop Retry attempts
+    message_func -> receiver : POST {callbackUrl}\n[events]\nwebhook-id, webhook-timestamp,\nwebhook-signature retry attempt
+    activate receiver
+    
+    alt 410 Gone
+      receiver -[#orange]> message_func : 410 Gone
+      deactivate receiver
+      
+      message_func -> archive_db : Save delivery attempt status 410
+      activate archive_db
+      archive_db -[#green]> message_func : Status saved
+      deactivate archive_db
+      
+      message_func -> webhook_db : Delete webhook configuration
+      activate webhook_db
+      webhook_db -[#green]> message_func : Deleted
+      deactivate webhook_db
+      
+      message_func -[#green]> poison_queue : Event processed webhook deleted
+    end
+    
+    alt 204 No Content
+      receiver -[#green]> message_func : 204 No Content
+      deactivate receiver
+      
+      message_func -> archive_db : Save delivery attempt status 204 success
+      activate archive_db
+      archive_db -[#green]> message_func : Status saved
+      deactivate archive_db
+      
+      message_func -[#green]> poison_queue : Event processed delivery succeeded
+    end
+    
+    alt Error or Timeout
+      receiver -[#red]x message_func : Error/Timeout
+      deactivate receiver
+      
+      message_func -> archive_db : Save delivery attempt status error
+      activate archive_db
+      archive_db -[#orange]> message_func : Attempt status saved
+      deactivate archive_db
+    end
+    
+    alt Max retries exceeded
+      message_func -[#red]> poison_queue : Event failed max retries exceeded
+    end
+    
+    alt More retries available
+      message_func -> message_func : Wait exponential backoff
+    end
+  end
+  
+  deactivate message_func
+  
+end
+
+@enduml
