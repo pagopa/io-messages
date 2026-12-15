@@ -4,6 +4,7 @@ import {
   NotFoundError,
   ValidationError,
 } from "@pagopa/hexagonal-core";
+import { getErrorDetail } from "io-messages-common/adapters/error";
 import { AssertionRef } from "io-messages-common/adapters/lollipop/definitions/assertion-ref";
 import {
   LcParams,
@@ -23,7 +24,7 @@ import { ProblemJson } from "../../../generated/lollipop/types.gen.js";
 const REQUEST_TIMEOUT_MS = 5000;
 
 const toGenericError = (error: unknown): GenericError =>
-  new GenericError(error instanceof Error ? error.message : String(error));
+  new GenericError(getErrorDetail(error));
 
 export class LollipopHttpClientAdapter implements LcParamsRepository {
   private readonly client: ReturnType<typeof createClient>;
