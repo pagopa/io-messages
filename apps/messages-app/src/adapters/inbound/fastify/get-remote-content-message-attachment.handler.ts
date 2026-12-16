@@ -118,19 +118,10 @@ const toGetRemoteContentMessageAttachmentHttpError = (
   return problem(500, "Internal server error", "Unexpected error");
 };
 
-const toAttachmentUrl = (
-  path: string,
-  query: Record<string, unknown>,
-): string => {
-  const searchParams = new URLSearchParams();
-  for (const [name, value] of Object.entries(query)) {
-    for (const queryValue of Array.isArray(value) ? value : [value]) {
-      searchParams.append(name, String(queryValue));
-    }
-  }
-
-  const queryString = searchParams.toString();
-  return `${path.replace(/^\/+/, "")}${queryString ? `?${queryString}` : ""}`;
+const toAttachmentUrl = (path: string, requestUrl: string): string => {
+  const queryStart = requestUrl.indexOf("?");
+  const query = queryStart < 0 ? "" : requestUrl.slice(queryStart);
+  return `${path.replace(/^\/+/, "")}${query}`;
 };
 
 export const mountGetRemoteContentMessageAttachmentHandler = (
@@ -140,9 +131,9 @@ export const mountGetRemoteContentMessageAttachmentHandler = (
   mountFastifyHttpResultRoute(server, {
     contract: getRemoteContentMessageAttachmentContract,
     errorMapper: toGetRemoteContentMessageAttachmentHttpError,
-    inputMapper: (request, userIdentity) => ({
+    inputMapper: (request, userIdentity, requestUrl) => ({
       assertionRef: userIdentity.assertion_ref,
-      attachmentUrl: toAttachmentUrl(request.path["*"], request.query),
+      attachmentUrl: toAttachmentUrl(request.path["*"], requestUrl),
       fiscalCode: userIdentity.fiscal_code,
       lollipopRequestHeaders: request.headers,
       messageId: request.path.id,

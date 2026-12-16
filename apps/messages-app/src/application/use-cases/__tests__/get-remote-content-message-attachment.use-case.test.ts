@@ -1,4 +1,8 @@
-import { FiscalCodeSchema, NotFoundError } from "@pagopa/hexagonal-core";
+import {
+  FiscalCodeSchema,
+  GenericError,
+  NotFoundError,
+} from "@pagopa/hexagonal-core";
 import { anAssertionRef } from "io-messages-common/adapters/lollipop/__mocks__/lollipop";
 import { lollipopHeadersSchema } from "io-messages-common/adapters/lollipop/definitions/lollipop-headers";
 import { fiscalCodeSchema as remoteFiscalCodeSchema } from "io-messages-common/domain/fiscal-code";
@@ -26,6 +30,8 @@ const pnServiceId = "pn-service-id";
 const configurationId = "01HAQ4HYBR5JZCS6K0DT7M1EV8";
 const attachmentUrl =
   "delivery/notifications/received/IUN/attachments/documents/0?download=true";
+const sendAttachmentUrl =
+  "delivery/notifications/received/send-iun/attachments/payment/F24/?attachmentIdx=2";
 const attachment = Buffer.from("%PDF-1.7 attachment bytes");
 const lollipopRequestHeaders = {
   signature: "sig1=:YQ==:",
@@ -51,6 +57,7 @@ const contentRepository = {
 } as unknown as MessageContentRepository;
 const getRemoteContentConfiguration = vi.fn();
 const remoteContentProxy = {
+  getRemoteContentMessage: vi.fn(),
   getRemoteContentMessageAttachment: vi.fn(),
 } as unknown as RemoteContentProxy;
 const buildLollipopHeaders = vi.fn<BuildLollipopHeadersUseCase>();
@@ -117,6 +124,7 @@ const makeUseCase = () =>
     { getRemoteContentConfiguration } as unknown as RCConfigurationRepository,
     remoteContentProxy,
     buildLollipopHeaders,
+    pnServiceId,
     serviceToRCMap,
   );
 
@@ -132,14 +140,17 @@ beforeEach(() => {
   vi.mocked(getRemoteContentConfiguration).mockResolvedValue(
     ok(anRCConfiguration()),
   );
+  vi.mocked(remoteContentProxy.getRemoteContentMessage).mockResolvedValue(
+    ok({ attachments: [{ id: "document", url: `/${attachmentUrl}` }] }),
+  );
   vi.mocked(
     remoteContentProxy.getRemoteContentMessageAttachment,
   ).mockResolvedValue(ok(attachment));
   vi.mocked(buildLollipopHeaders).mockResolvedValue(ok(fullLollipopHeaders));
 });
 
-describe("makeGetRemoteContentMessageAttachmentUseCase", () => {
-  it("passes the attachment path and query to the generic provider", async () => {
+describe("makeGetRemoteContentMessageAttachmentUseCase - authorization", () => {
+  it("fetches the message details before downloading the provider-issued reference", async () => {
     const result = await makeUseCase()({
       attachmentUrl,
       fiscalCode,
@@ -154,28 +165,40 @@ describe("makeGetRemoteContentMessageAttachmentUseCase", () => {
     expect(contentRepository.getMessageContentById).toHaveBeenCalledWith(
       messageId,
     );
-    expect(
-      remoteContentProxy.getRemoteContentMessageAttachment,
-    ).toHaveBeenCalledWith({
-      attachmentUrl,
+    const remoteMessageRequest = {
       fiscalCode,
       lollipopHeaders: undefined,
       rcConfiguration: anRCConfiguration(),
       senderServiceId,
       thirdPartyMessageId: "third-party-message-id",
+    };
+    expect(
+      remoteContentProxy.getRemoteContentMessage,
+    ).toHaveBeenCalledExactlyOnceWith(remoteMessageRequest);
+    expect(
+      remoteContentProxy.getRemoteContentMessageAttachment,
+    ).toHaveBeenCalledWith({
+      ...remoteMessageRequest,
+      attachmentUrl,
     });
+    expect(remoteContentProxy.getRemoteContentMessage).toHaveBeenCalledBefore(
+      vi.mocked(remoteContentProxy.getRemoteContentMessageAttachment),
+    );
   });
 
-  it("uses the SEND provider based on sender service ID", async () => {
+  it("authorizes a SEND payment against the notification details", async () => {
     vi.mocked(metadataRepository.getMessageMetadata).mockResolvedValueOnce(
       ok(makeMetadata(pnServiceId)),
     );
     vi.mocked(contentRepository.getMessageContentById).mockResolvedValueOnce(
       ok(makeContent("send-iun")),
     );
+    vi.mocked(remoteContentProxy.getRemoteContentMessage).mockResolvedValueOnce(
+      ok({ attachments: [{ id: "payment", url: `/${sendAttachmentUrl}` }] }),
+    );
 
     const result = await makeUseCase()({
-      attachmentUrl,
+      attachmentUrl: sendAttachmentUrl,
       fiscalCode,
       messageId,
     });
@@ -185,12 +208,106 @@ describe("makeGetRemoteContentMessageAttachmentUseCase", () => {
       remoteContentProxy.getRemoteContentMessageAttachment,
     ).toHaveBeenCalledWith(
       expect.objectContaining({
+        attachmentUrl: sendAttachmentUrl,
         senderServiceId: pnServiceId,
         thirdPartyMessageId: "send-iun",
       }),
     );
   });
 
+  it("uses the provider's encoding when Fastify has decoded the attachment path", async () => {
+    const url = "documents/a%20file.pdf?name=a%20file&tag=b&tag=a";
+    vi.mocked(remoteContentProxy.getRemoteContentMessage).mockResolvedValueOnce(
+      ok({ attachments: [{ id: "document", url }] }),
+    );
+
+    const result = await makeUseCase()({
+      attachmentUrl: "documents/a file.pdf?name=a%20file&tag=b&tag=a",
+      fiscalCode,
+      messageId,
+    });
+
+    expect(result.isOk()).toBe(true);
+    expect(
+      remoteContentProxy.getRemoteContentMessageAttachment,
+    ).toHaveBeenCalledWith(expect.objectContaining({ attachmentUrl: url }));
+  });
+
+  it.each([
+    "documents/another.pdf",
+    attachmentUrl.replace("download=true", "download=false"),
+  ])(
+    "returns not found without downloading an unlisted reference: %s",
+    async (url) => {
+      const result = await makeUseCase()({
+        attachmentUrl: url,
+        fiscalCode,
+        messageId,
+      });
+
+      expect(result._unsafeUnwrapErr()).toBeInstanceOf(NotFoundError);
+      expect(
+        remoteContentProxy.getRemoteContentMessageAttachment,
+      ).not.toHaveBeenCalled();
+    },
+  );
+
+  it("does not download when the provider could not return the message details", async () => {
+    const error = new GenericError("Could not fetch message details");
+    vi.mocked(remoteContentProxy.getRemoteContentMessage).mockResolvedValueOnce(
+      err(error),
+    );
+
+    const result = await makeUseCase()({
+      attachmentUrl,
+      fiscalCode,
+      messageId,
+    });
+
+    expect(result._unsafeUnwrapErr()).toBe(error);
+    expect(
+      remoteContentProxy.getRemoteContentMessageAttachment,
+    ).not.toHaveBeenCalled();
+  });
+
+  it("does not download when the provider did not declare attachments", async () => {
+    vi.mocked(remoteContentProxy.getRemoteContentMessage).mockResolvedValueOnce(
+      ok({}),
+    );
+
+    const result = await makeUseCase()({
+      attachmentUrl,
+      fiscalCode,
+      messageId,
+    });
+
+    expect(result._unsafeUnwrapErr()).toBeInstanceOf(NotFoundError);
+    expect(
+      remoteContentProxy.getRemoteContentMessageAttachment,
+    ).not.toHaveBeenCalled();
+  });
+
+  it("does not contact the provider when the message cannot be found for the caller", async () => {
+    const error = new NotFoundError("message", messageId);
+    vi.mocked(metadataRepository.getMessageMetadata).mockResolvedValueOnce(
+      err(error),
+    );
+
+    const result = await makeUseCase()({
+      attachmentUrl,
+      fiscalCode,
+      messageId,
+    });
+
+    expect(result._unsafeUnwrapErr()).toBe(error);
+    expect(remoteContentProxy.getRemoteContentMessage).not.toHaveBeenCalled();
+    expect(
+      remoteContentProxy.getRemoteContentMessageAttachment,
+    ).not.toHaveBeenCalled();
+  });
+});
+
+describe("makeGetRemoteContentMessageAttachmentUseCase - provider responses", () => {
   it("builds Lollipop headers only when required", async () => {
     vi.mocked(getRemoteContentConfiguration).mockResolvedValueOnce(
       ok(anRCConfiguration({ isLollipopEnabled: true })),

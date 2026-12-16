@@ -1,6 +1,5 @@
 import type {
   FiscalCode,
-  NotFoundError,
   TooManyRequestsError,
   UseCase,
 } from "@pagopa/hexagonal-core";
@@ -9,16 +8,16 @@ import type { LollipopHeaders } from "io-messages-common/adapters/lollipop/defin
 import type { LollipopRequiredHeaders } from "io-messages-common/adapters/lollipop/definitions/request-headers";
 import type { RCConfiguration } from "io-messages-common/domain/remote-content";
 import type { RemoteContentAttachmentUrl } from "io-messages-common/domain/remote-content-message-attachment";
-import type { Result } from "neverthrow";
 
 import {
   ForbiddenError,
   GenericError,
+  NotFoundError,
   ValidationError,
 } from "@pagopa/hexagonal-core";
 import { lollipopRequestHeadersSchema } from "io-messages-common/adapters/lollipop/definitions/request-headers";
 import { fiscalCodeSchema } from "io-messages-common/domain/fiscal-code";
-import { err, ok } from "neverthrow";
+import { Result, err, ok } from "neverthrow";
 
 import type { ServiceToRCConfigMap } from "../../adapters/inbound/config/config.js";
 import type { MalformedEntityError } from "../ports/error.js";
@@ -61,6 +60,39 @@ export type GetRemoteContentMessageAttachmentUseCase = UseCase<
 >;
 
 const DEFAULT_RETRY_AFTER = "10";
+
+const normalizeAttachmentReference = (reference: string): string =>
+  reference.replace(/^\/+/, "");
+
+const decodeReferencePath = (reference: string): string => {
+  const queryStart = reference.indexOf("?");
+  const path = queryStart < 0 ? reference : reference.slice(0, queryStart);
+  const query = queryStart < 0 ? "" : reference.slice(queryStart);
+  return Result.fromThrowable(
+    () => decodeURI(path) + query,
+    () => undefined,
+  )().unwrapOr(reference);
+};
+
+const findAttachmentReference = (
+  attachments: readonly { url: string }[],
+  requested: string,
+): string | undefined => {
+  const references = attachments.map(({ url }) =>
+    normalizeAttachmentReference(url),
+  );
+  const exactMatch = references.find((reference) => reference === requested);
+  if (exactMatch !== undefined) return exactMatch;
+
+  // Fastify may have decoded the wildcard path. Keep the provider's original
+  // encoding for the download and do not rewrite its query.
+  const [match, otherMatch] = new Set(
+    references.filter(
+      (reference) => decodeReferencePath(reference) === requested,
+    ),
+  );
+  return otherMatch === undefined ? match : undefined;
+};
 
 const getConfigurationId = (
   content: MessageContent,
@@ -136,6 +168,7 @@ export const makeGetRemoteContentMessageAttachmentUseCase =
     remoteContentConfigurationRepository: RCConfigurationRepository,
     remoteContentProxy: RemoteContentProxy,
     buildLollipopHeaders: BuildLollipopHeadersUseCase,
+    pnServiceId: string,
     serviceToRCMap: ServiceToRCConfigMap,
   ): GetRemoteContentMessageAttachmentUseCase =>
   async ({
@@ -158,6 +191,18 @@ export const makeGetRemoteContentMessageAttachmentUseCase =
     if (!thirdPartyData) {
       return err(
         new ValidationError("The message is not a remote content message"),
+      );
+    }
+
+    if (
+      metadata.senderServiceId !== pnServiceId &&
+      !thirdPartyData.has_attachments
+    ) {
+      return err(
+        new NotFoundError(
+          "attachment",
+          "Attachment not found for this message",
+        ),
       );
     }
 
@@ -184,14 +229,34 @@ export const makeGetRemoteContentMessageAttachmentUseCase =
     );
     if (lollipopHeaders.isErr()) return err(lollipopHeaders.error);
 
+    const remoteMessageRequest = {
+      fiscalCode,
+      lollipopHeaders: lollipopHeaders.value,
+      rcConfiguration: configuration,
+      senderServiceId: metadata.senderServiceId,
+      thirdPartyMessageId: thirdPartyData.id,
+    };
+    const remoteMessage =
+      await remoteContentProxy.getRemoteContentMessage(remoteMessageRequest);
+    if (remoteMessage.isErr()) return err(remoteMessage.error);
+
+    const authorizedReference = findAttachmentReference(
+      remoteMessage.value.attachments ?? [],
+      attachmentUrl,
+    );
+    if (authorizedReference === undefined) {
+      return err(
+        new NotFoundError(
+          "attachment",
+          "Attachment not found for this message",
+        ),
+      );
+    }
+
     const attachmentResult =
       await remoteContentProxy.getRemoteContentMessageAttachment({
-        attachmentUrl,
-        fiscalCode,
-        lollipopHeaders: lollipopHeaders.value,
-        rcConfiguration: configuration,
-        senderServiceId: metadata.senderServiceId,
-        thirdPartyMessageId: thirdPartyData.id,
+        ...remoteMessageRequest,
+        attachmentUrl: authorizedReference,
       });
     if (attachmentResult.isErr()) {
       const error = attachmentResult.error;

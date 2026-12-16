@@ -78,6 +78,33 @@
       "endpoint": "messages/:id",
       "responses": [
         {
+          "uuid": "f0f14934-ffb0-4df6-b619-5d26f99eea14",
+          "body": "{\n  \"attachments\": [\n    {\n      \"category\": \"DOCUMENT\",\n      \"content_type\": \"application/pdf\",\n      \"id\": \"document\",\n      \"name\": \"document.pdf\",\n      \"url\": \"/attachments/documents/document.pdf?download=true\"\n    }\n  ],\n  \"details\": {\n    \"markdown\": \"This is a valid generic Remote Content markdown response used for local endpoint testing.\",\n    \"subject\": \"Generic RC notification\"\n  }\n}",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Generic Remote Content fixture with an attachment",
+          "headers": [],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            {
+              "target": "params",
+              "modifier": "id",
+              "value": "generic-attachment-message",
+              "invert": false,
+              "operator": "equals"
+            }
+          ],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
           "uuid": "c557d87d-c2cf-4ed2-b8eb-7f69f50c71af",
           "body": "{\n  \"attachments\": [],\n  \"details\": {\n    \"markdown\": \"This is a valid generic Remote Content markdown response used for local endpoint testing.\",\n    \"subject\": \"Generic RC notification\"\n  }\n}",
           "latency": 0,
