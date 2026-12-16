@@ -15,9 +15,8 @@ import { mountGetRemoteContentMessageAttachmentHandler } from "../get-remote-con
 
 const fiscalCode = FiscalCodeSchema.parse("LVTEST00A00A197X");
 const messageId = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
-const attachmentPath =
-  "delivery/notifications/received/IUN/attachments/documents/0";
-const attachmentUrl = `${attachmentPath}?download=true`;
+const attachmentPath = "documents/a%20file.pdf";
+const attachmentUrl = `${attachmentPath}?name=an%20attachment&tag=a&tag=b`;
 const attachment = Buffer.from("%PDF-1.7 attachment bytes");
 
 const xUser = Buffer.from(
@@ -58,7 +57,7 @@ describe("mountGetRemoteContentMessageAttachmentHandler", () => {
     expect(response.rawPayload).toEqual(attachment);
     expect(useCase).toHaveBeenCalledWith({
       assertionRef: undefined,
-      attachmentUrl,
+      attachmentUrl: attachmentUrl.replace("a%20file.pdf", "a file.pdf"),
       fiscalCode,
       lollipopRequestHeaders: expect.any(Object),
       messageId,

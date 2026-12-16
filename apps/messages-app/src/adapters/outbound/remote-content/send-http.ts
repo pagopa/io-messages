@@ -216,6 +216,13 @@ export class SendHTTPAdapter
     }
 
     const attachmentPath = attachmentPathResult.value;
+    if (attachmentPath.iun !== iun) {
+      return err(
+        new GenericError(
+          "Attachment does not belong to this SEND notification.",
+        ),
+      );
+    }
     const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
 
     const baseRequest = {
@@ -238,14 +245,14 @@ export class SendHTTPAdapter
             ...baseRequest,
             path: {
               docIdx: attachmentPath.docIdx,
-              iun: attachmentPath.iun,
+              iun,
             },
           })
         : await getReceivedNotificationAttachment({
             ...baseRequest,
             path: {
               attachmentName: attachmentPath.attachmentName,
-              iun: attachmentPath.iun,
+              iun,
             },
             query: {
               attachmentIdx: attachmentPath.attachmentIdx,

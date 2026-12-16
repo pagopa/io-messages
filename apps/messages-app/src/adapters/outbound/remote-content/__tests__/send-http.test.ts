@@ -479,6 +479,24 @@ describe("SendHTTPAdapter - successful attachment responses", () => {
 });
 
 describe("SendHTTPAdapter - attachment path validation", () => {
+  it.each([documentAttachmentURL, paymentAttachmentURL])(
+    "does not fetch attachment metadata for a different notification: %s",
+    async (attachmentURL) => {
+      const result = await adapter.getNotificationAttachment(
+        baseURL,
+        authentication,
+        "different-notification-id",
+        attachmentURL,
+        fiscalCode,
+      );
+
+      expect(result._unsafeUnwrapErr().message).toContain(
+        "Attachment does not belong to this SEND notification",
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+
   it.each([
     `/delivery/notifications/received/${iun}/attachments/unknown/0`,
     `${documentAttachmentURL}?attachmentIdx=0`,
