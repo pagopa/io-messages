@@ -2,6 +2,7 @@
 
 const { CosmosClient } = require("@azure/cosmos");
 const localMessages = require("./fixtures/local-messages.cjs");
+const localWebhooks = require("./fixtures/local-webhooks.cjs");
 
 const endpoint = process.env.COSMOSDB_URI || "http://cosmos:8081";
 const key =
@@ -26,6 +27,8 @@ const containers = [
   { id: "services-preferences", partitionKey: "/fiscalCode" },
   { id: "services", partitionKey: "/serviceId" },
   { id: "notifications", partitionKey: "/messageId" },
+  { id: "webhook", partitionKey: "/senderServiceId" },
+  { id: "webhook-event-archive", partitionKey: "/webhookId" },
 ];
 
 const remoteContentContainers = [
@@ -727,6 +730,15 @@ const addDocumentToContainer = async (database, containerId, document) => {
       addDocumentToContainer(database, containerId, document),
     ),
   );
+
+  await Promise.all([
+    ...localWebhooks.webhooks.map((document) =>
+      addDocumentToContainer(database, "webhook", document),
+    ),
+    ...localWebhooks.webhookEvents.map((document) =>
+      addDocumentToContainer(database, "webhook-event-archive", document),
+    ),
+  ]);
 
   console.table(
     localMessages.processedMessages.map(({ label, metadata }) => ({
