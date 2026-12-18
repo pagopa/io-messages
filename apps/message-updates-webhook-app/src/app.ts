@@ -13,7 +13,7 @@ import { mountGetWebhookHandler } from "./adapters/inbound/fastify/get-webhook.h
 import { mountInfoHandler } from "./adapters/inbound/fastify/info.handler.js";
 import { PackageJsonAppInfoReader } from "./adapters/outbound/package-json/package-json-app-info-reader.js";
 import { WebhookCosmosAdapter } from "./adapters/outbound/webhook/webhook.adapter.js";
-import { WebhookEventArchiveCosmosAdapter } from "./adapters/outbound/webhook/webhook-event-archive.adapter.js";
+import { WebhookBlocksArchiveCosmosAdapter } from "./adapters/outbound/webhook/webhook-blocks-archive.adapter.js";
 import { makeGetWebhookUseCase } from "./application/use-cases/get-webhook.use-case.js";
 import { makeGetInfoUseCase } from "./application/use-cases/info.use-case.js";
 
@@ -68,10 +68,10 @@ const makeAppDependencies = (config: AppConfig) => {
     config.WEBHOOK_CONTAINER_NAME,
     logger,
   );
-  const archiveRepository = new WebhookEventArchiveCosmosAdapter(
+  const archiveRepository = new WebhookBlocksArchiveCosmosAdapter(
     cosmosClient,
     config.COMMON_COSMOS_DATABASE_NAME,
-    config.WEBHOOK_EVENT_ARCHIVE_CONTAINER_NAME,
+    config.WEBHOOK_BLOCKS_ARCHIVE_CONTAINER_NAME,
     logger,
   );
 

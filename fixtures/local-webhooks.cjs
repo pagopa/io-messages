@@ -21,22 +21,22 @@ const webhooks = [
   updatedAt: "2026-10-15T09:18:00.000Z",
 }));
 
-const webhookEvents = [
+const webhookBlocks = [
   {
-    eventId: "9c5e62a9-4d94-4f67-92fc-9bb7de4f2010",
+    blockId: "9c5e62a9-4d94-4f67-92fc-9bb7de4f2010",
     senderServiceId,
     webhookId: "b741336c-e238-4f86-bd23-a7837e571842",
     deliveryAttemptedAt: "2026-10-15T09:18:00.000Z",
     responseStatus: 204,
     deliveryOutcome: "accepted",
   },
-].map((event) => ({
-  ...event,
-  id: event.eventId,
+].map((block) => ({
+  ...block,
+  id: block.blockId,
   eventType: "message.status.processed",
   messageId: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
   messageStatus: "PROCESSED",
   messageIsRead: false,
 }));
 
-module.exports = { webhooks, webhookEvents };
+module.exports = { webhooks, webhookBlocks };

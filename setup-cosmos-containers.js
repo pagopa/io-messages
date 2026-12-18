@@ -28,7 +28,7 @@ const containers = [
   { id: "services", partitionKey: "/serviceId" },
   { id: "notifications", partitionKey: "/messageId" },
   { id: "webhook", partitionKey: "/senderServiceId" },
-  { id: "webhook-event-archive", partitionKey: "/webhookId" },
+  { id: "webhook-blocks-archive", partitionKey: "/webhookId" },
 ];
 
 const remoteContentContainers = [
@@ -747,8 +747,8 @@ const addDocumentToContainer = (database, containerId, document) => {
     ...localWebhooks.webhooks.map((document) =>
       addDocumentToContainer(database, "webhook", document),
     ),
-    ...localWebhooks.webhookEvents.map((document) =>
-      addDocumentToContainer(database, "webhook-event-archive", document),
+    ...localWebhooks.webhookBlocks.map((document) =>
+      addDocumentToContainer(database, "webhook-blocks-archive", document),
     ),
   ]);
 

@@ -3,7 +3,7 @@ import { err, ok } from "neverthrow";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Webhook } from "../../ports/webhook.js";
-import type { WebhookDelivery } from "../../ports/webhook-event-archive.js";
+import type { WebhookDelivery } from "../../ports/webhook-blocks-archive.js";
 
 import { makeGetWebhookUseCase } from "../get-webhook.use-case.js";
 

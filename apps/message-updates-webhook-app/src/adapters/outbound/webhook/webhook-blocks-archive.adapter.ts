@@ -7,11 +7,12 @@ import { ResultAsync, err, ok } from "neverthrow";
 import z from "zod";
 
 import type {
+  WebhookBlocksArchiveRepository,
   WebhookDelivery,
-  WebhookEventArchiveRepository,
-} from "../../../application/ports/webhook-event-archive.js";
+} from "../../../application/ports/webhook-blocks-archive.js";
 
 const cosmosWebhookDeliverySchema = z.object({
+  blockId: z.uuid(),
   deliveryAttemptedAt: z.iso.datetime(),
   deliveryOutcome: z.enum([
     "accepted",
@@ -19,15 +20,14 @@ const cosmosWebhookDeliverySchema = z.object({
     "timeout",
     "network_error",
   ]),
-  eventId: z.uuid(),
   id: z.uuid(),
   responseStatus: z.int().min(200).max(599).nullable(),
   senderServiceId: z.string().min(1),
   webhookId: z.uuid(),
 });
 
-export class WebhookEventArchiveCosmosAdapter
-  implements WebhookEventArchiveRepository
+export class WebhookBlocksArchiveCosmosAdapter
+  implements WebhookBlocksArchiveRepository
 {
   #container: Container;
 
@@ -60,7 +60,7 @@ export class WebhookEventArchiveCosmosAdapter
         .fetchAll(),
       () => {
         this.logger.trackEvent({
-          name: "WebhookEventArchiveCosmosAdapter.getLatestDelivery.failed.query",
+          name: "WebhookBlocksArchiveCosmosAdapter.getLatestDelivery.failed.query",
           properties: { serviceId, webhookId },
         });
         return new GenericError("Unable to retrieve webhook delivery");
@@ -82,7 +82,7 @@ export class WebhookEventArchiveCosmosAdapter
       parsed.data.webhookId !== webhookId
     ) {
       this.logger.trackEvent({
-        name: "WebhookEventArchiveCosmosAdapter.getLatestDelivery.failed.parse",
+        name: "WebhookBlocksArchiveCosmosAdapter.getLatestDelivery.failed.parse",
         properties: { serviceId, webhookId },
       });
       return err(new GenericError("Invalid webhook delivery"));

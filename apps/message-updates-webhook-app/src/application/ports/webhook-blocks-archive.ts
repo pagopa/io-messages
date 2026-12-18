@@ -15,7 +15,7 @@ export const webhookDeliverySchema = z.object({
 });
 export type WebhookDelivery = z.infer<typeof webhookDeliverySchema>;
 
-export interface WebhookEventArchiveRepository {
+export interface WebhookBlocksArchiveRepository {
   getLatestDelivery(
     serviceId: string,
     webhookId: string,

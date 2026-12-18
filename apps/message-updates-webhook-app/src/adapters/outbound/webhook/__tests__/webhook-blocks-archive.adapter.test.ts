@@ -4,14 +4,14 @@ import { CosmosClient, CosmosDiagnostics, FeedResponse } from "@azure/cosmos";
 import { GenericError } from "@pagopa/hexagonal-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { WebhookEventArchiveCosmosAdapter } from "../webhook-event-archive.adapter.js";
+import { WebhookBlocksArchiveCosmosAdapter } from "../webhook-blocks-archive.adapter.js";
 
 const serviceId = "01JR0QRJ8MX1PD06DE6X5FWXS5";
 const webhookId = "b741336c-e238-4f86-bd23-a7837e571842";
 const delivery = {
+  blockId: "9c5e62a9-4d94-4f67-92fc-9bb7de4f2010",
   deliveryAttemptedAt: "2026-10-15T09:18:00.000Z",
   deliveryOutcome: "accepted",
-  eventId: "9c5e62a9-4d94-4f67-92fc-9bb7de4f2010",
   id: "9c5e62a9-4d94-4f67-92fc-9bb7de4f2010",
   responseStatus: 204,
   senderServiceId: serviceId,
@@ -33,7 +33,7 @@ const client = new CosmosClient({
   key: "Zm9v",
 });
 const database = client.database("db");
-const archiveContainer = database.container("webhook-event-archive");
+const archiveContainer = database.container("webhook-blocks-archive");
 vi.spyOn(client, "database").mockReturnValue(database);
 vi.spyOn(database, "container").mockReturnValue(archiveContainer);
 const iterator = archiveContainer.items.query<unknown>("SELECT * FROM c");
@@ -41,10 +41,10 @@ const queryMock = vi
   .spyOn(archiveContainer.items, "query")
   .mockReturnValue(iterator);
 const fetchAllMock = vi.spyOn(iterator, "fetchAll");
-const archiveAdapter = new WebhookEventArchiveCosmosAdapter(
+const archiveAdapter = new WebhookBlocksArchiveCosmosAdapter(
   client,
   "db",
-  "webhook-event-archive",
+  "webhook-blocks-archive",
   logger,
 );
 const feedResponse = (documents: unknown[]) =>
@@ -55,7 +55,7 @@ beforeEach(() => {
   fetchAllMock.mockReset().mockResolvedValue(feedResponse([delivery]));
 });
 
-describe("WebhookEventArchiveCosmosAdapter", () => {
+describe("WebhookBlocksArchiveCosmosAdapter", () => {
   it("queries only the requested webhook partition and service, newest attempt first", async () => {
     const result = await archiveAdapter.getLatestDelivery(serviceId, webhookId);
 
@@ -122,7 +122,7 @@ describe("WebhookEventArchiveCosmosAdapter", () => {
 
     expect(result._unsafeUnwrapErr()).toBeInstanceOf(GenericError);
     expect(logger.trackEvent).toHaveBeenCalledWith({
-      name: "WebhookEventArchiveCosmosAdapter.getLatestDelivery.failed.parse",
+      name: "WebhookBlocksArchiveCosmosAdapter.getLatestDelivery.failed.parse",
       properties: { serviceId, webhookId },
     });
   });
@@ -136,7 +136,7 @@ describe("WebhookEventArchiveCosmosAdapter", () => {
       )._unsafeUnwrapErr(),
     ).toBeInstanceOf(GenericError);
     expect(logger.trackEvent).toHaveBeenCalledWith({
-      name: "WebhookEventArchiveCosmosAdapter.getLatestDelivery.failed.query",
+      name: "WebhookBlocksArchiveCosmosAdapter.getLatestDelivery.failed.query",
       properties: { serviceId, webhookId },
     });
   });

@@ -8,9 +8,9 @@ import { err, ok } from "neverthrow";
 
 import type { WebhookRepository } from "../ports/webhook.js";
 import type {
+  WebhookBlocksArchiveRepository,
   WebhookDelivery,
-  WebhookEventArchiveRepository,
-} from "../ports/webhook-event-archive.js";
+} from "../ports/webhook-blocks-archive.js";
 
 export interface GetWebhookInput {
   readonly serviceId: string;
@@ -34,7 +34,7 @@ export type GetWebhookUseCase = UseCase<
 export const makeGetWebhookUseCase =
   (
     webhookRepository: WebhookRepository,
-    archiveRepository: WebhookEventArchiveRepository,
+    archiveRepository: WebhookBlocksArchiveRepository,
   ): GetWebhookUseCase =>
   async ({ serviceId, webhookId }) => {
     const webhookResult = await webhookRepository.getWebhook(

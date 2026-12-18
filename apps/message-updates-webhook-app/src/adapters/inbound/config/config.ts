@@ -17,8 +17,8 @@ const baseConfigSchema = z.object({
   HOST: z.ipv4(),
   NODE_ENV: z.enum(["development", "production"]),
   PORT: z.coerce.number().int().min(1025).max(65_535), // Read as string, parsed as integer.
+  WEBHOOK_BLOCKS_ARCHIVE_CONTAINER_NAME: z.string().min(3),
   WEBHOOK_CONTAINER_NAME: z.string().min(3),
-  WEBHOOK_EVENT_ARCHIVE_CONTAINER_NAME: z.string().min(3),
   npm_package_name: z.string().min(3),
   npm_package_version: z.string().min(5),
 });
