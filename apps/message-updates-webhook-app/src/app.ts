@@ -1,14 +1,20 @@
 import type { AppInsightsTelemetryClient } from "@pagopa/hexagonal-core/adapters/logger";
 import type { FastifyInstance } from "fastify";
 
+import { CosmosClient } from "@azure/cosmos";
+import { DefaultAzureCredential } from "@azure/identity";
 import { SeverityNumber, logs } from "@opentelemetry/api-logs";
 import { emitCustomEvent } from "@pagopa/azure-tracing/logger";
 import { makeApplicationInsightsLogger } from "@pagopa/hexagonal-core/adapters/logger";
 import fastify from "fastify";
 
 import { AppConfig } from "./adapters/inbound/config/config.js";
+import { mountGetWebhookHandler } from "./adapters/inbound/fastify/get-webhook.handler.js";
 import { mountInfoHandler } from "./adapters/inbound/fastify/info.handler.js";
 import { PackageJsonAppInfoReader } from "./adapters/outbound/package-json/package-json-app-info-reader.js";
+import { WebhookCosmosAdapter } from "./adapters/outbound/webhook/webhook.adapter.js";
+import { WebhookEventArchiveCosmosAdapter } from "./adapters/outbound/webhook/webhook-event-archive.adapter.js";
+import { makeGetWebhookUseCase } from "./application/use-cases/get-webhook.use-case.js";
 import { makeGetInfoUseCase } from "./application/use-cases/info.use-case.js";
 
 const stringify = (p?: Record<string, unknown>): Record<string, string> =>
@@ -49,9 +55,31 @@ const makeAppDependencies = (config: AppConfig) => {
     config.npm_package_version,
   );
 
+  const cosmosClient =
+    config.NODE_ENV === "development"
+      ? new CosmosClient(config.COMMON_COSMOS_CONNECTION_STRING)
+      : new CosmosClient({
+          aadCredentials: new DefaultAzureCredential(),
+          endpoint: config.COMMON_COSMOS_URI,
+        });
+  const webhookRepository = new WebhookCosmosAdapter(
+    cosmosClient,
+    config.COMMON_COSMOS_DATABASE_NAME,
+    config.WEBHOOK_CONTAINER_NAME,
+    logger,
+  );
+  const archiveRepository = new WebhookEventArchiveCosmosAdapter(
+    cosmosClient,
+    config.COMMON_COSMOS_DATABASE_NAME,
+    config.WEBHOOK_EVENT_ARCHIVE_CONTAINER_NAME,
+    logger,
+  );
+
   return {
     appInfoReader,
+    archiveRepository,
     logger,
+    webhookRepository,
   };
 };
 
@@ -61,9 +89,14 @@ export const createApp = (config: AppConfig): { server: FastifyInstance } => {
     logger: config.NODE_ENV === "development",
   });
 
-  const { appInfoReader } = makeAppDependencies(config);
+  const { appInfoReader, archiveRepository, webhookRepository } =
+    makeAppDependencies(config);
 
   mountInfoHandler(server, makeGetInfoUseCase(appInfoReader));
+  mountGetWebhookHandler(
+    server,
+    makeGetWebhookUseCase(webhookRepository, archiveRepository),
+  );
 
   return { server };
 };

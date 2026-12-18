@@ -5,7 +5,7 @@ const webhooks = [
   {
     id: "b741336c-e238-4f86-bd23-a7837e571842",
     senderServiceId,
-    callbackUrl: "https://notifiche.ente.example.org/io/events",
+    callbackUrl: "https://webhook.callbacl.url.example/events",
   },
   {
     id: "b741336c-e238-4f86-bd23-a7837e571845",
@@ -27,7 +27,7 @@ const webhookEvents = [
     senderServiceId,
     webhookId: "b741336c-e238-4f86-bd23-a7837e571842",
     deliveryAttemptedAt: "2026-10-15T09:18:00.000Z",
-    responseStatus: "204",
+    responseStatus: 204,
     deliveryOutcome: "accepted",
   },
 ].map((event) => ({

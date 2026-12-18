@@ -1,0 +1,21 @@
+meta {
+  name: GetWebhook
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{message_updates_webhook_app_base_url}}/api/v1/{{service_id}}/webhooks/{{webhook_id}}
+  body: none
+  auth: inherit
+}
+
+vars:pre-request {
+  service_id: 01JR0QRJ8MX1PD06DE6X5FWXS5
+  webhook_id: b741336c-e238-4f86-bd23-a7837e571842
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
