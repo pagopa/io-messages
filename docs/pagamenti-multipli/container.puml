@@ -1,0 +1,58 @@
+@startuml container
+!include <C4/C4_Container>
+
+' Render locally: plantuml -charset UTF-8 -tpng docs/pagamenti-multipli/*.puml
+' Sources: dr.md; apps/services-func/src/main.ts
+' infra/resources/prod/web_apps.tf
+' infra/resources/_modules/web_apps/{services-func,citizen-func}.tf
+' infra/resources/_modules/apim/api/{messages/policy,backend/_api_base_policy}.xml
+
+title Multiple Payments - Container Diagram\nFocus on the containers affected by the change
+
+LAYOUT_TOP_DOWN()
+skinparam dpi 150
+skinparam footerFontColor #475569
+
+System_Ext(ente, "Sending organization's systems", "Send and retrieve messages.")
+System_Ext(app, "IO App", "Displays all payment notices and initiates individual payments.")
+System_Ext(accessoEnte, "Sender API access", "Azure API Management: authentication and request forwarding.")
+System_Ext(accessoApp, "Citizen API access", "APIM and App Backend: authentication and proxy to citizen-func.")
+System_Ext(pagopa, "pagoPA verification", "Individual payment notice status via rptId.")
+
+System_Boundary(scope, "IO Messages - scope of the change") {
+  Container(services, "services-func", "Azure Functions / TypeScript", "CreateMessage: validates 1..N notices.\nProcessMessage: resolves payees.\nGetMessage: checks statuses for the sender.")
+  Container(citizen, "citizen-func", "Azure Functions / TypeScript", "GetMessages / GetMessage:\npayments_data content and\nMULTIPLE_PAYMENT category with rptIds.")
+  ContainerDb(processing, "processing-message", "Azure Blob Storage", "Payload awaiting processing and sender metadata.")
+  ContainerQueue(created, "message-created", "Azure Queue Storage", "Reference to the message awaiting processing.")
+  ContainerDb(content, "message-content", "Azure Blob Storage", "Final content with all payment notices and resolved payees.")
+  ContainerDb(cosmos, "Message and domain data", "Azure Cosmos DB", "messages, message-status;\nservices, profiles and preferences.")
+  ContainerDb(redis, "Service cache", "Azure Cache for Redis", "Service data used to enrich message lists and details.")
+}
+
+System_Ext(downstream, "CQRS / ETL pipelines", "Consume messages for downstream systems.\nMulti-notice analytics schema to be agreed.")
+
+Rel_D(ente, accessoEnte, "Creates / retrieves messages", "HTTPS")
+Rel_D(app, accessoApp, "Retrieves list / details", "HTTPS")
+Rel_D(accessoEnte, services, "CreateMessage / GetMessage", "HTTPS")
+Rel_D(accessoApp, citizen, "GetMessages / GetMessage", "HTTPS")
+
+Rel_D(services, processing, "Stores and retrieves the payload", "Blob SDK")
+Rel_D(services, created, "Publishes (CreateMessage)\nand consumes (ProcessMessage)", "Queue binding")
+Rel_D(services, content, "Writes content;\nreads it for the sender", "Blob SDK")
+Rel_D(services, cosmos, "Reads / writes metadata and statuses;\nreads domain data", "Cosmos SDK")
+Rel_L(services, pagopa, "GetMessage: one verification per notice", "HTTPS")
+
+Rel_D(citizen, content, "Reads content", "Blob SDK")
+Rel_D(citizen, cosmos, "Reads messages, statuses and services", "Cosmos SDK")
+Rel_D(citizen, redis, "Reads / updates the service cache", "TLS")
+Rel_U(downstream, cosmos, "Consumes the change feed", "Cosmos SDK")
+Rel_U(downstream, content, "Retrieves content", "Blob SDK")
+
+footer
+  Sender payment statuses: ADVANCED / PROCESSED, not pending, with ApiMessageReadAdvanced.
+  Technical error on any notice: HTTP 500, no partial response. No pagoPA verification in citizen-func.
+  Blob and Queue are logical stores. CreateMessage and ProcessMessage belong to the same Function App.
+  Canary routing to messages-app, notifications and in-app payments are not detailed.
+  Multi-notice messages do not trigger payment reminders at launch.
+end footer
+@enduml

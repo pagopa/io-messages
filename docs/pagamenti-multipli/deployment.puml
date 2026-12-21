@@ -1,0 +1,113 @@
+@startuml deployment
+
+' Render locally: plantuml -charset UTF-8 -tpng docs/pagamenti-multipli/*.puml
+' Sources: infra/resources/prod/{locals,web_apps,data,westeurope}.tf
+' infra/resources/_modules/web_apps/{services-func,citizen-func}.tf
+' infra/resources/_modules/storage_accounts/storage_account_io_com.tf
+' infra/resources/_modules/apim/api/{messages/policy,backend/_api_base_policy}.xml
+' docs/c4/puml/container-diagram.puml (App Backend -> citizen-func)
+
+title Pagamenti multipli - Deployment diagram\nVista di riferimento sulla IaC di produzione, limitata al perimetro della DR
+
+top to bottom direction
+skinparam dpi 150
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam nodesep 45
+skinparam ranksep 60
+skinparam ArrowColor #475569
+skinparam node {
+  BackgroundColor #EFF6FF
+  BorderColor #2563EB
+}
+skinparam database {
+  BackgroundColor #F0FDF4
+  BorderColor #15803D
+}
+skinparam artifact {
+  BackgroundColor #DBEAFE
+  BorderColor #2563EB
+}
+
+node "Infrastruttura ente" as ente {
+  artifact "Client API messaggi" as client
+}
+node "Dispositivo del cittadino" as device {
+  artifact "App IO compatibile" as app
+}
+cloud "Servizi pagoPA" as pagopa {
+  component "API verifica avvisi" as verifica
+}
+
+node "Azure - ambiente di produzione" as azure {
+  node "Italy North" as itn {
+    node "API Management\nCanale enti" as apimEnte
+    node "API Management\nCanale cittadini" as apimApp
+
+    node "App Service Plan dedicato\nAutoscaling" as servicesPlan {
+      node "Function App services-func\nRuntime Node.js / Azure Functions" as servicesHost {
+        artifact "Slot production\nCreateMessage / ProcessMessage\nGetMessage" as services
+        artifact "Slot staging" as servicesStaging #F1F5F9
+      }
+    }
+
+    node "App Service Plan dedicato\nAutoscaling" as citizenPlan {
+      node "Function App citizen-func\nRuntime Node.js / Azure Functions" as citizenHost {
+        artifact "Slot production\nGetMessages / GetMessage" as citizen
+        artifact "Slot staging" as citizenStaging #F1F5F9
+      }
+    }
+
+    node "Storage Account dominio comunicazione\nmodule.com_st" as domainStorage {
+      storage "Blob container\nprocessing-message" as processing
+      queue "Queue\nmessage-created" as created
+    }
+
+    database "Azure Cache for Redis\nCache servizi" as redis
+  }
+
+  node "Piattaforma IO condivisa\nCollocazione non dettagliata" as platform {
+    node "App Backend\nProxy del canale cittadini" as backend
+    database "Azure Cosmos DB\nio-p-cosmos-api / db\nmessages, message-status e dati dominio" as cosmos
+    node "Storage Account iopstapi" as contentStorage {
+      storage "Blob container\nmessage-content" as content
+    }
+  }
+}
+
+client --> apimEnte : HTTPS / API subscription
+app --> apimApp : HTTPS / sessione
+apimEnte --> services : HTTPS
+apimApp --> backend : HTTPS
+backend --> citizen : HTTPS
+
+services --> created : Pubblica / consuma\nQueue binding
+services --> processing : Scrive / legge\nBlob SDK
+services --> content : Scrive / legge\nBlob SDK
+services --> cosmos : Cosmos SDK
+services --> verifica : HTTPS\nUna verifica per avviso
+citizen --> content : Legge / Blob SDK
+citizen --> cosmos : Legge / Cosmos SDK
+citizen --> redis : TLS
+
+note left of servicesStaging
+  Trigger asincroni disabilitati nello slot staging.
+  Lo staging non consuma la coda.
+end note
+
+note right of citizenHost
+  Le Function App usano integrazione VNet
+  su subnet dedicate e private endpoint.
+  Le linee rappresentano flussi logici,
+  non regole firewall o percorsi di rete.
+end note
+
+legend bottom
+  **Perimetro:** deployment dei container interessati, non inventario completo di produzione.
+  Risorse condivise: regione e topologia interna non rappresentate.
+  Omesse dipendenze di supporto (telemetria, segreti), pipeline downstream e notifiche.
+  Il routing canary verso messages-app non e' rappresentato.
+  La proposta estende i payload sulle risorse indicate; non introduce un datastore per avviso.
+endlegend
+@enduml

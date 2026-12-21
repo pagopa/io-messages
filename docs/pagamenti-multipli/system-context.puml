@@ -1,0 +1,40 @@
+@startuml system-context
+!include <C4/C4_Context>
+
+' Render locally: plantuml -charset UTF-8 -tpng docs/pagamenti-multipli/*.puml
+' Source: dr.md
+
+title Multiple Payments - System Context\nProposed architecture within the design review scope
+
+LAYOUT_TOP_DOWN()
+skinparam dpi 150
+
+Person(ente, "Sending organization", "Sends messages and retrieves the status of each payment notice.")
+Person(cittadino, "Citizen", "Reads the message and pays each notice individually.")
+
+System(messages, "IO Messages", "Accepts and processes messages with 1..N payment notices, exposing content and per-notice status.")
+System_Ext(app, "IO App and access services", "Citizen experience, authentication and access to message APIs.")
+System_Ext(pagopa, "pagoPA services", "Payment notice verification and payment execution.")
+System_Ext(analytics, "Reporting systems", "Consume message streams; the multi-notice representation is yet to be defined.")
+
+Rel_D(ente, messages, "Sends payments_data;\nretrieves multiple_payment_status", "HTTPS API")
+Rel_D(cittadino, app, "Reads the message;\nselects a notice to pay")
+Rel_L(app, messages, "Retrieves message list and details;\nreceives MULTIPLE_PAYMENT and rptIds", "HTTPS API")
+Rel_D(messages, pagopa, "Verifies each notice\nfor the sender's advanced message details", "HTTPS")
+Rel_D(app, pagopa, "Verifies and pays individual notices\nthrough platform services", "Logical interaction")
+Rel_D(messages, analytics, "Feeds message streams", "Events")
+
+note left of messages
+  payments_data: 1 to N notices.
+  Different payees are supported.
+  No combined payment.
+  No multi-notice reminders at launch.
+end note
+
+note right of app
+  Sending is enabled only after a compatible
+  minimum app version becomes mandatory.
+end note
+
+SHOW_LEGEND()
+@enduml
