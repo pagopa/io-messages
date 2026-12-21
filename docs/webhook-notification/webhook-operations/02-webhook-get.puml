@@ -1,0 +1,126 @@
+@startuml
+
+title "Webhook Consultation - GET /webhooks"
+
+actor "Ente" as ente
+
+box "APIM"
+  participant "API Gateway" as apim
+end box
+
+!pragma teoz true
+box "messages-app (Container App)" #LightBlue
+  participant "Webhook Config API" as webhook_api
+end box
+
+box "Azure Cosmos DB"
+  database "webhook" as webhook_db
+end box
+
+box "Azure Cache for Redis"
+  database "webhookCache" as webhook_cache
+end box
+
+note right of ente
+  **Request**
+  GET /api/v1/{serviceId}/webhooks
+
+  **Headers**
+  Ocp-Apim-Subscription-Key: <MANAGE-key>
+
+  Returns webhook configuration and
+  diagnostic information about the
+  last delivery attempt.
+end note
+
+ente -> apim : GET /api/v1/{serviceId}/webhooks
+activate ente
+activate apim
+
+apim -> webhook_api : Forward request
+activate webhook_api
+
+webhook_api -> webhook_api : Validate MANAGE key
+
+alt Invalid key
+  webhook_api -[#red]x ente : 401 Unauthorized
+end
+
+webhook_api -> webhook_cache : Get webhook from cache
+activate webhook_cache
+
+alt Cache hit
+  note right of webhook_cache
+    Cached data available
+  end note
+  webhook_cache -[#green]> webhook_api : Webhook data
+  deactivate webhook_cache
+  webhook_api -> webhook_api : Enrich with diagnostics\n(lastDeliveryAt, lastDeliveryStatusCode,\nlastDeliveryOutcome)
+
+else Cache miss
+  note right of webhook_cache
+    Cache miss - fetch from database
+  end note
+  webhook_cache -[#red]> webhook_api : Miss
+  deactivate webhook_cache
+
+  webhook_api -> webhook_db : Get webhook by serviceId
+  activate webhook_db
+
+  alt Webhook not found
+    webhook_db -[#red]> webhook_api : Not found (404)
+    deactivate webhook_db
+    webhook_api -[#red]x ente : 404 Not Found
+    note right of ente
+      No webhook registered for this service.
+      Use POST /api/v1/{serviceId}/webhooks
+      to register one.
+    end note
+  end
+
+  alt Error from Cosmos
+    webhook_db -[#red]> webhook_api : Transient error
+    webhook_api -[#red]x ente : 500 Internal Server Error
+    deactivate webhook_db
+  end
+
+  webhook_db -[#green]> webhook_api : Webhook data
+  deactivate webhook_db
+
+  webhook_api -> webhook_cache : Store in cache for future requests
+  activate webhook_cache
+
+  alt Error from Redis
+    webhook_cache -[#orange]> webhook_api : Transient error
+    note right of webhook_api
+      Cache error is logged but ignored.
+      Data is available from DB for next request.
+    end note
+    deactivate webhook_cache
+  else Success
+    webhook_cache -[#green]> webhook_api : Success
+    deactivate webhook_cache
+  end
+
+  webhook_api -> webhook_api : Enrich with diagnostics
+end
+
+note right of ente
+  **Response (200 OK)**
+  {
+    "webhookId": "b741336c-e238-4f86-bd23-a7837e571842",
+    "callbackUrl": "https://notifiche.ente.example.org/io/events",
+    "lastDeliveryAt": "2026-10-15T09:18:00.000Z",
+    "lastDeliveryStatusCode": 204,
+    "lastDeliveryOutcome": "accepted"
+  }
+end note
+
+webhook_api -[#green]> apim : 200 OK
+apim -[#green]> ente : 200 OK
+
+deactivate webhook_api
+deactivate apim
+deactivate ente
+
+@enduml

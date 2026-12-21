@@ -1,0 +1,133 @@
+@startuml
+
+title "Webhook Update - PUT /webhooks"
+
+actor "Ente" as ente
+
+box "APIM"
+  participant "API Gateway" as apim
+end box
+
+!pragma teoz true
+box "messages-app (Container App)" #LightBlue
+  participant "Webhook Config API" as webhook_api
+end box
+
+box "Azure Cosmos DB"
+  database "webhook" as webhook_db
+end box
+
+box "Azure Cache for Redis"
+  database "webhookCache" as webhook_cache
+end box
+
+note right of ente
+  **Request**
+  PUT /api/v1/{serviceId}/webhooks
+
+  **Headers**
+  Ocp-Apim-Subscription-Key: <chiave-MANAGE>
+  Content-Type: application/json
+
+  **Request Body**
+  {
+    "callbackUrl": "https://nuovo.ente.example.org/io/events"
+  }
+
+  **Important Notes:**
+  - Only callbackUrl can be updated
+  - Change is immediate
+end note
+
+ente -> apim : PUT /api/v1/{serviceId}/webhooks
+activate ente
+activate apim
+
+apim -> webhook_api : Forward request
+activate webhook_api
+
+webhook_api -> webhook_api : Validate MANAGE key
+
+alt Invalid key
+  webhook_api -[#red]x ente : 401 Unauthorized
+end
+
+webhook_api -> webhook_api : Validate callbackUrl (HTTPS only)
+
+alt Invalid URL format or non-HTTPS
+  webhook_api -[#red]x ente : 400 Bad Request
+end
+
+webhook_api -> webhook_db : Get existing webhook by serviceId
+activate webhook_db
+
+alt Webhook not found
+  webhook_db -[#red]> webhook_api : Not found (404)
+  deactivate webhook_db
+  webhook_api -[#red]x ente : 404 Not Found
+  note right of ente
+    Cannot update: no webhook registered.
+    Use POST /api/v1/{serviceId}/webhooks
+    to register one first.
+  end note
+end
+
+alt Error from Cosmos
+  webhook_db -[#red]> webhook_api : Transient error
+  webhook_api -[#red]x ente : 500 Internal Server Error
+  deactivate webhook_db
+end
+
+webhook_db -[#green]> webhook_api : Webhook data (with old callbackUrl)
+deactivate webhook_db
+
+webhook_api -> webhook_db : Update webhook (callbackUrl only)
+activate webhook_db
+
+alt Error from Cosmos
+  webhook_db -[#red]> webhook_api : Transient error
+  webhook_api -[#red]x ente : 500 Internal Server Error
+  deactivate webhook_db
+end
+
+webhook_db -[#green]> webhook_api : Success
+deactivate webhook_db
+
+webhook_api -> webhook_cache : Invalidate cache for this webhook
+activate webhook_cache
+
+alt Error from Redis
+  webhook_cache -[#orange]> webhook_api : Transient error
+  note right of webhook_api
+    Cache error is logged but ignored.
+    Database has been updated successfully.
+    Cache will be rebuilt on next GET.
+  end note
+  deactivate webhook_cache
+else Success
+  webhook_cache -[#green]> webhook_api : Success
+  deactivate webhook_cache
+end
+
+note right of ente
+  **Response (204 No Content)**
+  Empty body
+
+  Update is immediate and committed.
+  Subsequent GET will return
+  the new callbackUrl.
+
+  **Important:**
+  - Secret and webhookId unchanged
+  - On next delivery attempt, new URL is fetched from config
+  - Configuration is re-queried at delivery time
+end note
+
+webhook_api -[#green]> apim : 204 No Content
+apim -[#green]> ente : 204 No Content
+
+deactivate webhook_api
+deactivate apim
+deactivate ente
+
+@enduml
