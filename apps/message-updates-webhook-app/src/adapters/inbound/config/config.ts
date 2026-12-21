@@ -9,7 +9,5 @@ const baseConfigSchema = z.object({
   npm_package_version: z.string().min(5),
 });
 
-// The env is flat, so we intersect the base config with the cosmos
-// discriminated union instead of nesting it.
 export const configSchema = baseConfigSchema;
 export type AppConfig = z.TypeOf<typeof configSchema>;

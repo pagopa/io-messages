@@ -37,10 +37,12 @@ const makeTelemetryClient = (
 });
 
 const makeAppDependencies = (config: AppConfig) => {
-  const client = makeTelemetryClient(logs.getLogger("io-messages-app"));
+  const client = makeTelemetryClient(
+    logs.getLogger("io-message-updates-webhook-app"),
+  );
 
   const logger = makeApplicationInsightsLogger({
-    baseProperties: { service: "io-messages-app" },
+    baseProperties: { service: "io-message-updates-webhook-app" },
     client,
   });
 

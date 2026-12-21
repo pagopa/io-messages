@@ -23,10 +23,6 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@azure/cosmos": "catalog:",
-    "@azure/identity": "catalog:",
-    "@azure/storage-blob": "catalog:",
-    "@azure/storage-queue": "catalog:",
     "@opentelemetry/api-logs": "catalog:",
     "@pagopa/azure-tracing": "catalog:",
     "@pagopa/hexagonal-core": "catalog:",
