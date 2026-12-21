@@ -18,7 +18,6 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
   pnpm install --frozen-lockfile
 
 COPY --from=pruner /repo/out/full/ ./
-RUN pnpm --filter message-updates-webhook-app... generate
 RUN pnpm --filter message-updates-webhook-app... build
 
 RUN pnpm --filter message-updates-webhook-app --prod deploy --legacy /repo/deploy
