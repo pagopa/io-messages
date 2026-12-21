@@ -1,7 +1,6 @@
-import type { Container, CosmosClient } from "@azure/cosmos";
+import type { Container, CosmosClient, SqlQuerySpec } from "@azure/cosmos";
 import type { Logger } from "@pagopa/hexagonal-core";
 
-import { ErrorResponse, RestError } from "@azure/cosmos";
 import { GenericError, NotFoundError } from "@pagopa/hexagonal-core";
 import { ResultAsync, err, ok } from "neverthrow";
 import z from "zod";
@@ -30,33 +29,31 @@ export class WebhookCosmosAdapter implements WebhookRepository {
   }
 
   async getWebhook(serviceId: string, webhookId: string) {
-    const readResult = await ResultAsync.fromPromise(
-      this.#container.item(webhookId, serviceId).read(),
-      (error) => {
-        const statusCode =
-          error instanceof ErrorResponse
-            ? Number(error.code)
-            : error instanceof RestError
-              ? error.statusCode
-              : undefined;
-        if (statusCode === 404) {
-          return new NotFoundError("webhook", "Webhook not found");
-        }
+    const query: SqlQuerySpec = {
+      parameters: [{ name: "@webhookId", value: webhookId }],
+      query: "SELECT TOP 1 * FROM c WHERE c.webhookId = @webhookId",
+    };
+    const queryResult = await ResultAsync.fromPromise(
+      this.#container.items
+        .query<unknown>(query, { partitionKey: serviceId })
+        .fetchAll(),
+      () => {
         this.logger.trackEvent({
-          name: "WebhookCosmosAdapter.getWebhook.failed.read",
+          name: "WebhookCosmosAdapter.getWebhook.failed.query",
           properties: { serviceId, webhookId },
         });
         return new GenericError("Unable to retrieve webhook configuration");
       },
     );
-    if (readResult.isErr()) {
-      return err(readResult.error);
+    if (queryResult.isErr()) {
+      return err(queryResult.error);
     }
-    if (!readResult.value.resource) {
+    const [resource] = queryResult.value.resources;
+    if (!resource) {
       return err(new NotFoundError("webhook", "Webhook not found"));
     }
 
-    const parsed = cosmosWebhookSchema.safeParse(readResult.value.resource);
+    const parsed = cosmosWebhookSchema.safeParse(resource);
     if (
       !parsed.success ||
       parsed.data.senderServiceId !== serviceId ||

@@ -1,12 +1,6 @@
 import type { Logger } from "@pagopa/hexagonal-core";
 
-import {
-  CosmosClient,
-  CosmosDiagnostics,
-  ErrorResponse,
-  ItemResponse,
-  RestError,
-} from "@azure/cosmos";
+import { CosmosClient, CosmosDiagnostics, FeedResponse } from "@azure/cosmos";
 import { GenericError, NotFoundError } from "@pagopa/hexagonal-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,7 +14,7 @@ const webhook = {
   _self: "self",
   _ts: 1,
   callbackUrl: "https://notifiche.ente.example.org/io/events",
-  id: webhookId,
+  id: "5f0f2a3e-91b4-4a52-b6c1-0d7e2c8a4b11",
   secret: "must-not-be-returned",
   senderServiceId: serviceId,
   webhookId,
@@ -44,23 +38,31 @@ const database = client.database("db");
 const configContainer = database.container("webhook");
 vi.spyOn(client, "database").mockReturnValue(database);
 vi.spyOn(database, "container").mockReturnValue(configContainer);
-const item = configContainer.item(webhookId, serviceId);
-const itemMock = vi.spyOn(configContainer, "item").mockReturnValue(item);
-const readMock = vi.spyOn(item, "read");
+const iterator = configContainer.items.query<unknown>("SELECT * FROM c");
+const queryMock = vi
+  .spyOn(configContainer.items, "query")
+  .mockReturnValue(iterator);
+const fetchAllMock = vi.spyOn(iterator, "fetchAll");
 const configAdapter = new WebhookCosmosAdapter(client, "db", "webhook", logger);
-const itemResponse = (document = webhook) =>
-  new ItemResponse(document, {}, 200, 0, item, new CosmosDiagnostics());
+const feedResponse = (documents: unknown[]) =>
+  new FeedResponse(documents, {}, false, new CosmosDiagnostics());
 
 beforeEach(() => {
   vi.clearAllMocks();
-  readMock.mockReset().mockResolvedValue(itemResponse());
+  fetchAllMock.mockReset().mockResolvedValue(feedResponse([webhook]));
 });
 
 describe("WebhookCosmosAdapter", () => {
-  it("performs a partitioned point read and strips the secret and Cosmos metadata", async () => {
+  it("queries by webhookId within the service partition and strips the secret and Cosmos metadata", async () => {
     const result = await configAdapter.getWebhook(serviceId, webhookId);
 
-    expect(itemMock).toHaveBeenCalledWith(webhookId, serviceId);
+    expect(queryMock).toHaveBeenCalledWith(
+      {
+        parameters: [{ name: "@webhookId", value: webhookId }],
+        query: "SELECT TOP 1 * FROM c WHERE c.webhookId = @webhookId",
+      },
+      { partitionKey: serviceId },
+    );
     expect(result._unsafeUnwrap()).toEqual({
       callbackUrl: webhook.callbackUrl,
       senderServiceId: serviceId,
@@ -68,26 +70,22 @@ describe("WebhookCosmosAdapter", () => {
     });
   });
 
-  it.each(["sdk", "transport"])(
-    "maps a %s 404 to NotFoundError",
-    async (kind) => {
-      const error = new ErrorResponse("missing");
-      error.code = 404;
-      readMock.mockRejectedValueOnce(
-        kind === "sdk" ? error : new RestError("missing", { statusCode: 404 }),
-      );
+  it("returns NotFoundError when no configuration matches", async () => {
+    fetchAllMock.mockResolvedValueOnce(feedResponse([]));
 
-      const result = await configAdapter.getWebhook(serviceId, webhookId);
+    const result = await configAdapter.getWebhook(serviceId, webhookId);
 
-      expect(result._unsafeUnwrapErr()).toBeInstanceOf(NotFoundError);
-    },
-  );
+    expect(result._unsafeUnwrapErr()).toBeInstanceOf(NotFoundError);
+  });
 
   it.each([
     { callbackUrl: "http://insecure.example.org" },
     { senderServiceId: "01JR0QRJ8MX1PD06DE6X5FWXS6" },
+    { webhookId: "b741336c-e238-4f86-bd23-a7837e571845" },
   ])("rejects malformed or mismatched configuration: %j", async (changes) => {
-    readMock.mockResolvedValueOnce(itemResponse({ ...webhook, ...changes }));
+    fetchAllMock.mockResolvedValueOnce(
+      feedResponse([{ ...webhook, ...changes }]),
+    );
 
     const result = await configAdapter.getWebhook(serviceId, webhookId);
 
@@ -99,13 +97,13 @@ describe("WebhookCosmosAdapter", () => {
   });
 
   it("logs dependency failures without including document contents", async () => {
-    readMock.mockRejectedValueOnce(new Error("dependency failed"));
+    fetchAllMock.mockRejectedValueOnce(new Error("dependency failed"));
 
     const result = await configAdapter.getWebhook(serviceId, webhookId);
 
     expect(result._unsafeUnwrapErr()).toBeInstanceOf(GenericError);
     expect(logger.trackEvent).toHaveBeenCalledWith({
-      name: "WebhookCosmosAdapter.getWebhook.failed.read",
+      name: "WebhookCosmosAdapter.getWebhook.failed.query",
       properties: { serviceId, webhookId },
     });
   });
