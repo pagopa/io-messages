@@ -1,5 +1,11 @@
 # messages-app
 
+## 1.3.1
+
+### Patch Changes
+
+- 5a34793: Check for attachment url ownership
+
 ## 1.3.0
 
 ### Minor Changes
