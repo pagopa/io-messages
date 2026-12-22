@@ -13,8 +13,10 @@ services:
       context: .
       dockerfile: ./apps/message-webhook-app/Dockerfile
     env_file: ./apps/message-webhook-app/.env
+    environment:
+      PORT: 3000
     ports:
-      - 3020:3020
+      - 3020:3000
 
   rc-app:
     build:
