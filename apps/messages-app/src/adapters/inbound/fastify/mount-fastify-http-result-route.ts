@@ -146,6 +146,7 @@ export const mountFastifyHttpResultRoute = <
     readonly inputMapper: (
       request: WireRequest<Req>,
       context: Readonly<HttpMiddlewareContext<Middlewares>>,
+      requestUrl: string,
     ) => UseCaseInput;
     readonly middlewares?: Middlewares;
     readonly outputMapper?: (body: SuccessOutput) => MappedSuccessBody;
@@ -180,6 +181,7 @@ export const mountFastifyHttpResultRoute = <
       const input = spec.inputMapper(
         validationResult.value as WireRequest<Req>,
         contextResult.value as HttpMiddlewareContext<Middlewares>,
+        request.url,
       );
       const result = await spec.useCase(input);
 

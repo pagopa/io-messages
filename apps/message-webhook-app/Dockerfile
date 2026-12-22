@@ -9,7 +9,7 @@ WORKDIR /repo
 FROM base AS pruner
 COPY . .
 
-RUN npx turbo@2.5.0 prune message-updates-webhook-app --docker
+RUN npx turbo@2.5.0 prune message-webhook-app --docker
 
 FROM base AS builder
 
@@ -18,10 +18,9 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
   pnpm install --frozen-lockfile
 
 COPY --from=pruner /repo/out/full/ ./
-RUN pnpm --filter message-updates-webhook-app... generate
-RUN pnpm --filter message-updates-webhook-app... build
+RUN pnpm --filter message-webhook-app... build
 
-RUN pnpm --filter message-updates-webhook-app --prod deploy --legacy /repo/deploy
+RUN pnpm --filter message-webhook-app --prod deploy --legacy /repo/deploy
 
 FROM public.ecr.aws/docker/library/node:24.22.1-alpine AS runtime
 WORKDIR /app

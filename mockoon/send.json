@@ -288,7 +288,7 @@
       "streamingInterval": 0
     },
     {
-          "uuid": "f0f14934-ffb0-4df6-b619-5d26f99eea10",
+      "uuid": "f0f14934-ffb0-4df6-b619-5d26f99eea10",
       "type": "http",
       "documentation": "Local PDF bytes for the messages-app attachment fixture.",
       "method": "get",
@@ -300,9 +300,7 @@
           "latency": 0,
           "statusCode": 200,
           "label": "Local PDF download",
-          "headers": [
-            { "key": "Content-Type", "value": "application/pdf" }
-          ],
+          "headers": [{ "key": "Content-Type", "value": "application/pdf" }],
           "bodyType": "INLINE",
           "filePath": "",
           "databucketID": "",

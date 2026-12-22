@@ -8,6 +8,16 @@ services:
       - "azure-functions-core-tools:/home/vscode/.azure-functions-core-tools"
     network_mode: "service:azurite"
 
+  message-webhook-app:
+    build:
+      context: .
+      dockerfile: ./apps/message-webhook-app/Dockerfile
+    env_file: ./apps/message-webhook-app/.env
+    environment:
+      PORT: 3000
+    ports:
+      - 3020:3000
+
   rc-app:
     build:
       context: .

@@ -1,5 +1,5 @@
 ---
-"message-updates-webhook-app": patch
+"message-webhook-app": patch
 ---
 
-add message-updates-webhook-app workspace
+add message-webhook-app workspace

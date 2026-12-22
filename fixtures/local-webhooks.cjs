@@ -6,7 +6,7 @@ const webhooks = [
     id: "5f0f2a3e-91b4-4a52-b6c1-0d7e2c8a4b11",
     webhookId: "b741336c-e238-4f86-bd23-a7837e571842",
     senderServiceId,
-    callbackUrl: "https://webhook.callbacl.url.example/events",
+    callbackUrl: "https://webhook.callback.url.example/events",
   },
   {
     id: "5f0f2a3e-91b4-4a52-b6c1-0d7e2c8a4b12",
