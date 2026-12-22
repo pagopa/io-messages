@@ -30,9 +30,9 @@ messages-app:
   - changed-files:
       - any-glob-to-any-file: ["apps/messages-app/**"]
 
-message-updates-webhook-app:
+message-webhook-app:
   - changed-files:
-      - any-glob-to-any-file: ["apps/message-updates-webhook-app/**"]
+      - any-glob-to-any-file: ["apps/message-webhook-app/**"]
 
 messages-func:
   - changed-files:

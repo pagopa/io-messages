@@ -1,5 +1,5 @@
 {
-  "name": "message-updates-webhook-app",
+  "name": "message-webhook-app",
   "version": "0.0.1",
   "private": false,
   "license": "MIT",
