@@ -2,6 +2,7 @@
 
 const { CosmosClient } = require("@azure/cosmos");
 const localMessages = require("./fixtures/local-messages.cjs");
+const localWebhooks = require("./fixtures/local-webhooks.cjs");
 
 const endpoint = process.env.COSMOSDB_URI || "http://cosmos:8081";
 const key =
@@ -26,6 +27,8 @@ const containers = [
   { id: "services-preferences", partitionKey: "/fiscalCode" },
   { id: "services", partitionKey: "/serviceId" },
   { id: "notifications", partitionKey: "/messageId" },
+  { id: "webhook", partitionKey: "/senderServiceId" },
+  { id: "webhook-blocks-archive", partitionKey: "/webhookId" },
 ];
 
 const remoteContentContainers = [
@@ -663,24 +666,36 @@ const createContainerIfNotExists = async (database, { id, partitionKey }) => {
   }
 };
 
-const addDocumentToContainer = async (database, containerId, document) => {
+const insertDocument = async (database, containerId, document) => {
   try {
     const container = database.container(containerId);
-    // Use create + replace instead of upsert: the Linux CosmosDB emulator (vnext)
-    // does not initialize _etag correctly on upsert-as-insert.
+    // Use replace + create instead of upsert: the Linux CosmosDB emulator (vnext)
+    // does not initialize _etag correctly on upsert-as-insert, and answers 500
+    // instead of 409 when creating a document that already exists.
     const partitionKeyField = containerPartitionKeyMap[containerId].slice(1);
     const partitionKeyValue = document[partitionKeyField];
     try {
-      await container.items.create(document);
-    } catch (createError) {
-      if (createError.code !== 409) throw createError;
       await container.item(document.id, partitionKeyValue).replace(document);
+    } catch (replaceError) {
+      if (replaceError.code !== 404) throw replaceError;
+      await container.items.create(document);
     }
     console.log(`Document ${document.id} ready in container ${containerId}.`);
   } catch (error) {
     console.error(`Error adding document to container ${containerId}:`, error);
     throw error;
   }
+};
+
+// Documents are written one at a time: the vNext emulator intermittently fails
+// with a Postgres cursor error when writes run concurrently.
+let documentQueue = Promise.resolve();
+const addDocumentToContainer = (database, containerId, document) => {
+  const result = documentQueue.then(() =>
+    insertDocument(database, containerId, document),
+  );
+  documentQueue = result.catch(() => undefined);
+  return result;
 };
 
 //messages containers creation
@@ -727,6 +742,15 @@ const addDocumentToContainer = async (database, containerId, document) => {
       addDocumentToContainer(database, containerId, document),
     ),
   );
+
+  await Promise.all([
+    ...localWebhooks.webhooks.map((document) =>
+      addDocumentToContainer(database, "webhook", document),
+    ),
+    ...localWebhooks.webhookBlocks.map((document) =>
+      addDocumentToContainer(database, "webhook-blocks-archive", document),
+    ),
+  ]);
 
   console.table(
     localMessages.processedMessages.map(({ label, metadata }) => ({

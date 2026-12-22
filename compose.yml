@@ -8,6 +8,16 @@ services:
       - "azure-functions-core-tools:/home/vscode/.azure-functions-core-tools"
     network_mode: "service:azurite"
 
+  message-webhook-app:
+    build:
+      context: .
+      dockerfile: ./apps/message-webhook-app/Dockerfile
+    env_file: ./apps/message-webhook-app/.env
+    environment:
+      PORT: 3000
+    ports:
+      - 3020:3000
+
   rc-app:
     build:
       context: .
@@ -166,6 +176,7 @@ services:
     volumes:
       - ./setup-cosmos-containers.js:/app/setup-cosmos-containers.js
       - ./fixtures/local-messages.cjs:/app/fixtures/local-messages.cjs:ro
+      - ./fixtures/local-webhooks.cjs:/app/fixtures/local-webhooks.cjs:ro
     environment:
       COSMOSDB_URI: "http://cosmos:8081"
       COSMOSDB_KEY: "C2y6yDjf5/R+ob0N8A7Cgv30VRDJIWEHLM+4QDU5DE2nQ9nDuVTqobD4b8mGGyPMbIZnqyMsEcaGQy67XIw/Jw=="
